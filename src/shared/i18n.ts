@@ -177,7 +177,7 @@ const fi = {
   // Updates
   'update.title': 'Päivitykset',
   'update.version': 'Versio {version}',
-  'update.auto': 'Tarkista päivitykset automaattisesti kerran päivässä',
+  'update.auto': 'Tarkista päivitykset automaattisesti käynnistettäessä ja kerran päivässä',
   'update.checkNow': 'Tarkista nyt',
   'update.checking': 'Tarkistetaan päivityksiä…',
   'update.upToDate': 'Käytössä on uusin versio.',
@@ -369,7 +369,7 @@ const en: Record<MsgKey, Entry> = {
 
   'update.title': 'Updates',
   'update.version': 'Version {version}',
-  'update.auto': 'Check for updates automatically once a day',
+  'update.auto': 'Check for updates automatically at startup and once a day',
   'update.checkNow': 'Check now',
   'update.checking': 'Checking for updates…',
   'update.upToDate': 'You have the latest version.',
