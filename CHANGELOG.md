@@ -4,6 +4,10 @@ All notable changes to Photo Picker for Immich. Add every user-facing change und
 
 ## Unreleased
 
+### Changed
+
+- The **Mini basket** button is now at the top of the photo basket, above the basket title and sort order, matching the mini basket where **Full view** is at the top.
+
 ## 1.0.4 - 2026-11-30
 
 ### Added
@@ -12,7 +16,6 @@ All notable changes to Photo Picker for Immich. Add every user-facing change und
 
 ### Changed
 
-- The **Mini basket** button is now at the top of the photo basket, above the basket title and sort order, matching the mini basket where **Full view** is at the top.
 - Sharper app icon on the Windows taskbar and in Alt+Tab: the window now uses the multi-size icon, including the simplified mark made for the smallest sizes.
 
 ## 1.0.2 - 2026-11-30
