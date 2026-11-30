@@ -6,7 +6,7 @@ import { after, before, describe, it } from 'node:test'
 import { Basket, MAX_ORIGINAL_BYTES, safeFileName } from '../src/main/basket.ts'
 import { ImmichClient, isInsecureHttpUrl, localDay, normalizeServerUrl, parseBucketAssets } from '../src/main/immich.ts'
 import { langFromLocale, resolveLang, setLang, t } from '../src/shared/i18n.ts'
-import { sortBasket, type BasketItem } from '../src/shared/types.ts'
+import { isValidId, sortBasket, type BasketItem } from '../src/shared/types.ts'
 import { CHECK_INTERVAL_MS, isCheckDue } from '../src/main/updateSchedule.ts'
 import { ALBUM_ID, API_KEY, PERSON_ID, startMockServer, type MockAsset } from './mock-server.ts'
 
@@ -71,6 +71,15 @@ describe('helpers', () => {
     assert.equal(isInsecureHttpUrl('http://work.pc.local'), true)
     assert.equal(isInsecureHttpUrl('photos.example.com'), false, 'without a scheme the address becomes https')
     assert.equal(isInsecureHttpUrl('https://photos.example.com'), false)
+  })
+
+  it('validates the id shape', () => {
+    assert.ok(isValidId('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'))
+    assert.ok(!isValidId('../etc/passwd'))
+    assert.ok(!isValidId('abc'))
+    assert.ok(!isValidId(''))
+    assert.ok(!isValidId(42))
+    assert.ok(!isValidId(null))
   })
 
   it('computes the local day with the time zone offset', () => {

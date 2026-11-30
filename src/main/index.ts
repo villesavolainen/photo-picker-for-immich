@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { resolveLang, setLang, t } from '../shared/i18n'
-import type { AppInfo, ConnectionResult, DragResult, SettingsUpdate, TimelineFilter } from '../shared/types'
+import { isValidId, type AppInfo, type ConnectionResult, type DragResult, type SettingsUpdate, type TimelineFilter } from '../shared/types'
 import { Basket } from './basket'
 import { ImmichClient, ImmichError, isInsecureHttpUrl } from './immich'
 import { attachMain, bindMiniShortcut, closeMini, isMiniOpen, openMini } from './mini'
@@ -125,6 +125,11 @@ function broadcast(channel: string, payload: unknown): void {
   }
 }
 
+/** Filters IPC id input: only ids of the allowed shape get through. */
+function cleanIds(ids: unknown): string[] {
+  return Array.isArray(ids) ? ids.filter(isValidId) : []
+}
+
 function registerIpc(): void {
   ipcMain.on('app:info', (event) => {
     const info: AppInfo = {
@@ -189,12 +194,15 @@ function registerIpc(): void {
   ipcMain.handle('people:list', () => requireClient().people())
   ipcMain.handle('places:cities', () => requireClient().cities())
   ipcMain.handle('places:cityAssets', (_e, city: string) => requireClient().cityAssets(city))
-  ipcMain.handle('asset:details', (_e, id: string) => requireClient().assetDetails(id))
+  ipcMain.handle('asset:details', (_e, id: string) => {
+    if (!isValidId(id)) throw new Error(t('err.invalidId'))
+    return requireClient().assetDetails(id)
+  })
 
   ipcMain.handle('basket:list', () => basket?.list() ?? [])
-  ipcMain.handle('basket:add', (_e, ids: string[]) => basket?.add(ids) ?? 0)
-  ipcMain.handle('basket:remove', (_e, ids: string[]) => basket?.remove(ids))
-  ipcMain.handle('basket:retry', (_e, ids: string[]) => basket?.retry(ids))
+  ipcMain.handle('basket:add', (_e, ids: string[]) => basket?.add(cleanIds(ids)) ?? 0)
+  ipcMain.handle('basket:remove', (_e, ids: string[]) => basket?.remove(cleanIds(ids)))
+  ipcMain.handle('basket:retry', (_e, ids: string[]) => basket?.retry(cleanIds(ids)))
   ipcMain.handle('basket:clear', async () => {
     if (!win || !basket) return null
     const count = basket.list().length
@@ -220,7 +228,7 @@ function registerIpc(): void {
       event.returnValue = result
       return
     }
-    const ready = basket.readyPaths(ids)
+    const ready = basket.readyPaths(cleanIds(ids))
     result.skipped = ready.skipped
     if (ready.paths.length) {
       const firstId = ready.ids.find((id) => cachedThumbPath(id))
@@ -236,7 +244,7 @@ function registerIpc(): void {
     }
     event.returnValue = result
   })
-  ipcMain.handle('basket:resetDragged', (_e, ids?: string[]) => basket?.resetDragged(ids))
+  ipcMain.handle('basket:resetDragged', (_e, ids?: string[]) => basket?.resetDragged(ids === undefined ? undefined : cleanIds(ids)))
 
   // Updates
   ipcMain.handle('update:get', () => getUpdateState())
