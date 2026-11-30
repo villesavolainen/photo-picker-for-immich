@@ -171,6 +171,8 @@ function registerIpc(): void {
       basket?.pump()
       void basket?.fillDates()
     }
+    // A new RAW setting applies to photos already waiting for a choice.
+    if (update.rawMode !== undefined) basket?.pump()
     if (s.language !== before) {
       // Language changed: reload the windows in the new language.
       applyLanguage()
@@ -265,6 +267,11 @@ function registerIpc(): void {
     }
     event.returnValue = result
   })
+  // RAW photos waiting for a choice: convert to JPG or keep. "Remember" saves it as the setting.
+  ipcMain.handle('basket:chooseRaw', (_e, convert: boolean, remember: boolean) => {
+    if (remember) updateSettings({ rawMode: convert ? 'yes' : 'no' })
+    basket?.chooseRaw(Boolean(convert))
+  })
   ipcMain.handle('basket:resetDragged', (_e, ids?: string[]) => basket?.resetDragged(ids === undefined ? undefined : cleanIds(ids)))
 
   // Updates
@@ -293,7 +300,8 @@ app.whenReady().then(() => {
     dataDir: app.getPath('userData'),
     getFolder: () => getSettings().folder,
     getClient: () => client,
-    onChange: (items) => broadcast('basket:changed', items)
+    onChange: (items) => broadcast('basket:changed', items),
+    getRawMode: () => getSettings().rawMode
   })
   registerIpc()
   createWindow()

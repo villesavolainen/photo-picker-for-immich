@@ -153,7 +153,11 @@ function Shell(): React.JSX.Element {
           <span className="small muted">{t('sidebar.thumbSize')}</span>
           <input type="range" min={100} max={360} step={10} value={thumbSize} onChange={(e) => changeThumbSize(Number(e.target.value))} />
         </label>
-        <button type="button" className="nav-item" onClick={() => setShowSettings(true)}>
+        <button type="button" className="nav-item" onClick={async () => {
+            // Reload first: some settings also change outside the dialog (e.g. the RAW choice in the basket).
+            setSettings(await window.api.getSettings())
+            setShowSettings(true)
+          }}>
           {t('sidebar.settings')}
         </button>
         {info?.userName && <div className="small muted user">{info.userName}</div>}

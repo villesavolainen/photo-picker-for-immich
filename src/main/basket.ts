@@ -6,9 +6,10 @@ import { rename, unlink } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { isValidId, type BasketItem, type ClearBasketResult } from '../shared/types.ts'
+import { isValidId, type AssetDetails, type BasketItem, type ClearBasketResult, type RawMode } from '../shared/types.ts'
 import type { ImmichClient } from './immich'
 import { t } from '../shared/i18n.ts'
+import { addExif, fileExtension, findEmbeddedJpegs, isRawFile, jpegLongEdge, jpgName } from './raw.ts'
 
 const CONCURRENCY = 3
 
@@ -51,7 +52,11 @@ export interface BasketOptions {
   getFolder: () => string
   getClient: () => ImmichClient | null
   onChange: (items: BasketItem[]) => void
+  /** What to do with camera RAW photos (default 'ask'). */
+  getRawMode?: () => RawMode
 }
+
+const tooLarge = (): Error => new Error(t('err.fileTooLarge', { size: Math.round(MAX_ORIGINAL_BYTES / 1048576) }))
 
 export class Basket {
   private items: BasketItem[] = []
@@ -265,9 +270,32 @@ export class Basket {
     this.changed(true)
   }
 
+  private rawMode(): RawMode {
+    return this.opts.getRawMode?.() ?? 'ask'
+  }
+
+  /**
+   * Decides what to do with RAW photos that are waiting for a choice: convert them to JPG or keep
+   * the RAW file. Without ids, applies to every waiting photo.
+   */
+  chooseRaw(convert: boolean, ids?: string[]): void {
+    const set = ids ? new Set(ids) : null
+    for (const it of this.items) {
+      if (it.status === 'choice' && (!set || set.has(it.id))) Object.assign(it, { status: 'queued', convert, progress: 0 })
+    }
+    this.changed(true)
+    this.pump()
+  }
+
   /** Starts queued downloads, at most CONCURRENCY at a time. */
   pump(): void {
     if (!this.opts.getClient()) return
+    // The RAW setting may have changed from "ask": apply it to the photos waiting for a choice.
+    const mode = this.rawMode()
+    if (mode !== 'ask' && this.items.some((i) => i.status === 'choice')) {
+      for (const it of this.items) if (it.status === 'choice') Object.assign(it, { status: 'queued', convert: mode === 'yes' })
+      this.changed(true)
+    }
     while (this.active < CONCURRENCY) {
       const next = this.items.find((i) => i.status === 'queued')
       if (!next) return
@@ -300,37 +328,41 @@ export class Basket {
 
     const details = await client.assetDetails(item.id)
     if (!item.takenAt) item.takenAt = details.localDateTime ?? details.fileCreatedAt ?? ''
+
+    // Camera RAW files: convert to JPG, keep, or ask the user first.
+    const isRaw = isRawFile(details.originalFileName, details.mimeType)
+    item.raw = isRaw ? fileExtension(details.originalFileName) || 'RAW' : null
+    if (isRaw && item.convert === undefined) {
+      const mode = this.rawMode()
+      if (mode === 'ask') {
+        item.status = 'choice'
+        item.fileName = details.originalFileName
+        item.path = null
+        return
+      }
+      item.convert = mode === 'yes'
+    }
+    const convert = isRaw && item.convert === true
+
     const taken = new Set(
       this.items.filter((i) => i !== item && i.path).map((i) => (i.path as string).toLowerCase())
     )
-    const target = uniquePath(folder, safeFileName(details.originalFileName), taken)
+    const name = convert ? jpgName(details.originalFileName) : details.originalFileName
+    const target = uniquePath(folder, safeFileName(name), taken)
     item.fileName = basename(target)
     item.path = target
+    item.converted = false
     this.changed()
 
-    const res = await client.raw(`/assets/${encodeURIComponent(item.id)}/original`, undefined, controller.signal)
-    if (!res.body) throw new Error(t('err.emptyResponse'))
-    const total = Number(res.headers.get('content-length') ?? 0)
-    // Prevent the disk from filling up: check the size from the header or mid-stream.
-    if (total > MAX_ORIGINAL_BYTES) throw new Error(t('err.fileTooLarge', { size: Math.round(MAX_ORIGINAL_BYTES / 1048576) }))
-    let received = 0
-    const progress = new Transform({
-      transform: (chunk: Buffer, _enc, cb) => {
-        received += chunk.length
-        if (received > MAX_ORIGINAL_BYTES) {
-          cb(new Error(t('err.fileTooLarge', { size: Math.round(MAX_ORIGINAL_BYTES / 1048576) })))
-          return
-        }
-        if (total) {
-          item.progress = Math.min(1, received / total)
-          this.changed()
-        }
-        cb(null, chunk)
-      }
-    })
     const part = `${target}.part`
     try {
-      await pipeline(Readable.fromWeb(res.body as never), progress, createWriteStream(part), { signal: controller.signal })
+      if (convert) {
+        writeFileSync(part, await this.convertRaw(item, details, controller.signal))
+      } else {
+        const res = await client.raw(`/assets/${encodeURIComponent(item.id)}/original`, undefined, controller.signal)
+        const [body, progress] = this.limited(res, item)
+        await pipeline(body, progress, createWriteStream(part), { signal: controller.signal })
+      }
       await rename(part, target)
     } catch (e) {
       await unlink(part).catch(() => undefined)
@@ -342,5 +374,91 @@ export class Basket {
     item.status = 'ready'
     item.progress = 1
     item.error = null
+    item.converted = convert
+  }
+
+  /**
+   * Response body as a stream that reports progress and stops at MAX_ORIGINAL_BYTES, so a
+   * misbehaving server cannot fill the disk or the memory.
+   */
+  private limited(res: Response, item: BasketItem): [Readable, Transform] {
+    if (!res.body) throw new Error(t('err.emptyResponse'))
+    const total = Number(res.headers.get('content-length') ?? 0)
+    if (total > MAX_ORIGINAL_BYTES) throw tooLarge()
+    let received = 0
+    const progress = new Transform({
+      transform: (chunk: Buffer, _enc, cb) => {
+        received += chunk.length
+        if (received > MAX_ORIGINAL_BYTES) {
+          cb(tooLarge())
+          return
+        }
+        if (total) {
+          item.progress = Math.min(1, received / total)
+          this.changed()
+        }
+        cb(null, chunk)
+      }
+    })
+    return [Readable.fromWeb(res.body as never), progress]
+  }
+
+  /** Reads a whole response into memory, with the same progress and size limit. */
+  private async readAll(res: Response, item: BasketItem, signal: AbortSignal): Promise<Buffer> {
+    const chunks: Buffer[] = []
+    const [body, progress] = this.limited(res, item)
+    await pipeline(
+      body,
+      progress,
+      async (source: AsyncIterable<Buffer>) => {
+        for await (const c of source) chunks.push(c)
+      },
+      { signal }
+    )
+    return Buffer.concat(chunks)
+  }
+
+  /**
+   * Makes a JPG of a RAW photo (see raw.ts): Immich's full-size JPEG when it really is full size,
+   * otherwise the largest JPEG embedded in the RAW file, whichever is larger.
+   */
+  private async convertRaw(item: BasketItem, details: AssetDetails, signal: AbortSignal): Promise<Buffer> {
+    const client = this.opts.getClient()
+    if (!client) throw new Error(t('err.noConnection'))
+    const id = encodeURIComponent(item.id)
+    const fullEdge = Math.max(details.width ?? 0, details.height ?? 0)
+
+    let best: Buffer | null = null
+    let fromImmich = false
+    try {
+      // Without generated full-size images, Immich answers with its smaller preview instead.
+      const res = await client.raw(`/assets/${id}/thumbnail`, { size: 'fullsize' }, signal)
+      if ((res.headers.get('content-type') ?? '').includes('jpeg')) {
+        const buf = await this.readAll(res, item, signal)
+        if (jpegLongEdge(buf) > 0) {
+          best = buf
+          fromImmich = true
+        }
+      } else {
+        await res.body?.cancel()
+      }
+    } catch (e) {
+      if (signal.aborted) throw e
+      /* no usable image from the server: use the embedded JPEG */
+    }
+
+    const immichEdge = best ? jpegLongEdge(best) : 0
+    if (!fullEdge || immichEdge < fullEdge * 0.9) {
+      const res = await client.raw(`/assets/${id}/original`, undefined, signal)
+      const raw = await this.readAll(res, item, signal)
+      const embedded = findEmbeddedJpegs(raw)[0]
+      if (embedded && Math.max(embedded.width, embedded.height) > immichEdge) {
+        best = Buffer.from(raw.subarray(embedded.start, embedded.end))
+        fromImmich = false
+      }
+    }
+    if (!best) throw new Error(t('err.rawNoJpeg'))
+    // Immich's image is already rotated; an embedded JPEG gets the RAW file's orientation.
+    return addExif(best, { orientation: fromImmich ? null : details.orientation, dateTaken: details.localDateTime ?? null })
   }
 }

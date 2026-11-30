@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { t, type LangPref } from '../../../shared/i18n'
-import type { ConnectionInfo, Settings } from '../../../shared/types'
+import type { ConnectionInfo, RawMode, Settings } from '../../../shared/types'
 import { errorText } from '../util'
 import { Logo } from './Logo'
 import { UpdateSettings } from './Update'
@@ -75,6 +75,7 @@ export function SettingsDialog({ settings, info, onClose, onSaved, onLogout, onS
   const [cacheMb, setCacheMb] = useState(settings.cacheMb)
   const [language, setLanguage] = useState<LangPref>(settings.language)
   const [autoUpdate, setAutoUpdate] = useState(settings.autoUpdate)
+  const [rawMode, setRawMode] = useState<RawMode>(settings.rawMode)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -93,7 +94,8 @@ export function SettingsDialog({ settings, info, onClose, onSaved, onLogout, onS
         folder,
         cacheMb,
         language,
-        autoUpdate
+        autoUpdate,
+        rawMode
       })
       onSaved(s, newInfo)
     } catch (err) {
@@ -140,6 +142,15 @@ export function SettingsDialog({ settings, info, onClose, onSaved, onLogout, onS
         <label>
           {t('settings.cache')}
           <input type="number" min={100} step={100} value={cacheMb} onChange={(e) => setCacheMb(Number(e.target.value))} />
+        </label>
+        <label>
+          {t('settings.raw')}
+          <select value={rawMode} onChange={(e) => setRawMode(e.target.value as RawMode)}>
+            <option value="ask">{t('settings.rawAsk')}</option>
+            <option value="yes">{t('settings.rawYes')}</option>
+            <option value="no">{t('settings.rawNo')}</option>
+          </select>
+          <span className="small muted field-hint">{t('settings.rawHint')}</span>
         </label>
         <label>
           {t('settings.language')}

@@ -2,6 +2,7 @@
 // All requests go to the server's /api path with the x-api-key header.
 
 import { t } from '../shared/i18n.ts'
+import { parseOrientation } from './raw.ts'
 import type {
   Album,
   Asset,
@@ -323,7 +324,9 @@ export class ImmichClient {
       city: (exif.city as string) ?? null,
       country: (exif.country as string) ?? null,
       width: (exif.exifImageWidth as number) ?? (a.width as number) ?? null,
-      height: (exif.exifImageHeight as number) ?? (a.height as number) ?? null
+      height: (exif.exifImageHeight as number) ?? (a.height as number) ?? null,
+      mimeType: (a.originalMimeType as string) ?? null,
+      orientation: parseOrientation(exif.orientation)
     }
   }
 }

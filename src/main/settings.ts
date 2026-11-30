@@ -5,7 +5,7 @@ import { app, safeStorage } from 'electron'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { t, type LangPref } from '../shared/i18n'
-import type { Settings, SettingsUpdate } from '../shared/types'
+import type { RawMode, Settings, SettingsUpdate } from '../shared/types'
 import { isInsecureHttpUrl, normalizeServerUrl } from './immich'
 
 interface StoredSettings {
@@ -23,6 +23,8 @@ interface StoredSettings {
   autoUpdate: boolean
   /** Time of the last update check (ms), or null. */
   lastUpdateCheck: number | null
+  /** Camera RAW photos: 'ask', 'yes' (convert to JPG) or 'no' (keep RAW). */
+  rawMode: RawMode
   /** App version whose release notes the user has seen or dismissed; null before the first run. */
   notesSeenVersion: string | null
 }
@@ -48,9 +50,12 @@ function defaults(): StoredSettings {
     language: 'auto',
     autoUpdate: true,
     lastUpdateCheck: null,
+    rawMode: 'ask',
     notesSeenVersion: null
   }
 }
+
+const RAW_MODES: RawMode[] = ['ask', 'yes', 'no']
 
 let current: StoredSettings | null = null
 
@@ -85,7 +90,8 @@ export function getSettings(): Settings {
     cacheMb: s.cacheMb,
     thumbSize: s.thumbSize,
     language: s.language,
-    autoUpdate: s.autoUpdate
+    autoUpdate: s.autoUpdate,
+    rawMode: RAW_MODES.includes(s.rawMode) ? s.rawMode : 'ask'
   }
 }
 
@@ -153,6 +159,7 @@ export function updateSettings(update: SettingsUpdate): Settings {
   if (update.thumbSize !== undefined) s.thumbSize = Math.min(400, Math.max(100, Math.round(update.thumbSize)))
   if (update.language !== undefined && ['auto', 'fi', 'en'].includes(update.language)) s.language = update.language
   if (update.autoUpdate !== undefined) s.autoUpdate = Boolean(update.autoUpdate)
+  if (update.rawMode !== undefined && RAW_MODES.includes(update.rawMode)) s.rawMode = update.rawMode
   save()
   return getSettings()
 }

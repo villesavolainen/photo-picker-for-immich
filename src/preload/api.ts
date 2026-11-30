@@ -47,6 +47,8 @@ export interface ImmichApi {
   startDrag(ids: string[]): DragResult
   /** Clears the dragged marks from the given photos, or from all if ids is omitted. */
   basketResetDragged(ids?: string[]): Promise<void>
+  /** RAW photos waiting for a choice: convert to JPG (true) or keep RAW; `remember` saves the setting. */
+  basketChooseRaw(convert: boolean, remember: boolean): Promise<void>
   onBasketChanged(cb: (items: BasketItem[]) => void): () => void
 
   /** Mini basket: opens the narrow always-on-top basket and minimizes the main window. */
