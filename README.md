@@ -27,7 +27,7 @@ Photo Picker removes the middle steps. You browse your library the same way as i
 - **Preview:** double-click a photo; the arrow keys browse.
 - **Automatic updates:** the app checks for a new version once a day (you can turn this off) or when you click *Check now* in Settings. When one is found, a bar at the top offers *Update now*; after the download, *Restart and update* installs it. A downloaded update is also installed when you close the app.
 - **Languages:** English and Finnish. The app follows the system language and falls back to English if the system language is not supported. You can change the language in Settings.
-- **Security:** the API key is encrypted with the operating system's own encryption and never leaves the app's main process. Thumbnails are cached on disk (2 GB by default).
+- **Security:** the API key is encrypted with the operating system's own encryption and never leaves the app's main process; the settings file is readable only by your user account. The server address must use HTTPS (plain HTTP is only allowed for local addresses). If the OS offers no encryption (e.g. Linux without a keyring), the key is stored unencrypted and the app warns you about it. Thumbnails are cached on disk (2 GB by default).
 
 The app only reads from Immich: it never uploads, edits or deletes anything on the server. Videos are skipped.
 
