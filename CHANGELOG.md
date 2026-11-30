@@ -4,6 +4,8 @@ All notable changes to Photo Picker for Immich. Add every user-facing change und
 
 ## Unreleased
 
+## 1.0.4 - 2026-11-30
+
 ### Added
 
 - "What's new" view with the release notes of every version. After an update a small reminder appears in the sidebar; it opens nothing by itself. The notes can be opened any time from the reminder, from **Settings → Updates → Release notes**, or by clicking the version number at the bottom of the sidebar.
