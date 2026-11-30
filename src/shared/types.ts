@@ -2,6 +2,16 @@
 
 import type { Lang, LangPref } from './i18n'
 
+/**
+ * An Immich id (usually a UUID). The same pattern also validates IPC input and
+ * immich:// URL paths, so none of them can end up in a file path.
+ */
+export const ID_PATTERN = /^[0-9a-fA-F-]{8,64}$/
+
+export function isValidId(id: unknown): id is string {
+  return typeof id === 'string' && ID_PATTERN.test(id)
+}
+
 /** One photo, normalised for the gallery views. */
 export interface Asset {
   id: string
@@ -115,6 +125,8 @@ export function sortBasket(items: BasketItem[], mode: BasketSort): BasketItem[] 
 export interface Settings {
   serverUrl: string
   hasApiKey: boolean
+  /** true if the key is stored unencrypted (system encryption was unavailable). */
+  apiKeyPlain: boolean
   folder: string
   cacheMb: number
   thumbSize: number

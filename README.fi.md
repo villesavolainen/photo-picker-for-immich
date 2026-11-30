@@ -27,7 +27,7 @@ Photo Picker poistaa välivaiheet. Kirjastoa selataan samaan tapaan kuin Immichi
 - **Esikatselu:** kaksoisklikkaus avaa kuvan, ja nuolinäppäimillä selataan.
 - **Automaattiset päivitykset:** sovellus tarkistaa uuden version kerran päivässä (tarkistuksen voi kytkeä pois) tai kun asetuksista valitaan *Tarkista nyt*. Kun uusi versio löytyy, yläreunaan tulee palkki, jossa on *Päivitä nyt* -nappi. Latauksen jälkeen *Käynnistä uudelleen ja päivitä* asentaa sen. Ladattu päivitys asennetaan myös, kun sovellus suljetaan.
 - **Kielet:** suomi ja englanti. Sovellus käyttää käyttöjärjestelmän kieltä, ja jos sitä ei tueta, englantia. Kielen voi vaihtaa asetuksista.
-- **Turvallisuus:** API-avain salataan käyttöjärjestelmän omalla salauksella, eikä se poistu sovelluksen pääprosessista. Pikkukuvat välimuistitetaan levylle (oletus 2 Gt).
+- **Turvallisuus:** API-avain salataan käyttöjärjestelmän omalla salauksella, eikä se poistu sovelluksen pääprosessista; asetustiedosto on luettavissa vain omalla käyttäjätililläsi. Palvelimen osoitteen pitää käyttää HTTPS:ää (salaamaton HTTP käy vain paikalliseen osoitteeseen). Jos käyttöjärjestelmä ei tarjoa salausta (esim. Linux ilman keyringiä), avain tallennetaan salaamattomana ja sovellus näyttää siitä varoituksen. Pikkukuvat välimuistitetaan levylle (oletus 2 Gt).
 
 Sovellus vain lukee Immichiä: se ei lataa palvelimelle, muokkaa eikä poista mitään. Videot jätetään pois.
 

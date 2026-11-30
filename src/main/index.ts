@@ -1,16 +1,20 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell, type WebContents } from 'electron'
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { resolveLang, setLang, t } from '../shared/i18n'
-import type { AppInfo, ConnectionResult, DragResult, SettingsUpdate, TimelineFilter } from '../shared/types'
+import { isValidId, type AppInfo, type ConnectionResult, type DragResult, type SettingsUpdate, type TimelineFilter } from '../shared/types'
 import { Basket } from './basket'
-import { ImmichClient, ImmichError } from './immich'
+import { ImmichClient, ImmichError, isInsecureHttpUrl } from './immich'
 import { attachMain, bindMiniShortcut, closeMini, isMiniOpen, openMini } from './mini'
 import { getApiKey, getSettings, updateSettings } from './settings'
 import { cachedThumbPath, pruneCache, registerProtocol, registerSchemePrivileges } from './thumbs'
 import { checkForUpdates, downloadUpdate, getUpdateState, initUpdater, installUpdate } from './updater'
 
 registerSchemePrivileges()
+
+// Also protects the mini basket and any other windows.
+app.on('web-contents-created', (_e, contents) => guardWebContents(contents))
 
 let win: BrowserWindow | null = null
 let client: ImmichClient | null = null
@@ -66,6 +70,30 @@ function requireClient(): ImmichClient {
 const FALLBACK_ICON =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAL0lEQVR4nO3OIQEAAAgDMGKjCUFdiHEzMb/q2UsqAQEBAQEBAQEBAQEBAQGBdOABU+s8lxZWcUkAAAAASUVORK5CYII='
 
+/**
+ * Addresses the app's windows may navigate to: the Vite server in development,
+ * only the app's own index.html in production. Everything else is blocked.
+ */
+function isAllowedAppUrl(url: string): boolean {
+  const dev = process.env.ELECTRON_RENDERER_URL
+  if (dev) return url === dev || url === `${dev}/` || url.startsWith(`${dev}#`)
+  return url === pathToFileURL(join(__dirname, '../renderer/index.html')).toString()
+}
+
+/**
+ * The same protection for every webContents: new windows are denied (links go to the
+ * default browser) and navigation anywhere except the app's own address is blocked.
+ */
+function guardWebContents(contents: WebContents): void {
+  contents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/i.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  contents.on('will-navigate', (event, url) => {
+    if (!isAllowedAppUrl(url)) event.preventDefault()
+  })
+}
+
 function createWindow(): void {
   win = new BrowserWindow({
     width: 1400,
@@ -81,11 +109,6 @@ function createWindow(): void {
       contextIsolation: true
     }
   })
-  // Links open in the default browser, not in an app window.
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/i.test(url)) shell.openExternal(url)
-    return { action: 'deny' }
-  })
   bindMiniShortcut(win.webContents)
   if (process.env.ELECTRON_RENDERER_URL) win.loadURL(process.env.ELECTRON_RENDERER_URL)
   else win.loadFile(join(__dirname, '../renderer/index.html'))
@@ -100,6 +123,11 @@ function broadcast(channel: string, payload: unknown): void {
   for (const w of BrowserWindow.getAllWindows()) {
     if (!w.isDestroyed()) w.webContents.send(channel, payload)
   }
+}
+
+/** Filters IPC id input: only ids of the allowed shape get through. */
+function cleanIds(ids: unknown): string[] {
+  return Array.isArray(ids) ? ids.filter(isValidId) : []
 }
 
 function registerIpc(): void {
@@ -135,6 +163,8 @@ function registerIpc(): void {
 
   // Tests the connection before the settings are saved.
   ipcMain.handle('connection:test', async (_e, serverUrl: string, apiKey: string) => {
+    // Never send the key to an unencrypted address, not even for the test request.
+    if (isInsecureHttpUrl(serverUrl)) throw new Error(t('err.insecureHttp'))
     const key = apiKey || getApiKey() || ''
     return new ImmichClient(serverUrl, key).connect()
   })
@@ -164,12 +194,15 @@ function registerIpc(): void {
   ipcMain.handle('people:list', () => requireClient().people())
   ipcMain.handle('places:cities', () => requireClient().cities())
   ipcMain.handle('places:cityAssets', (_e, city: string) => requireClient().cityAssets(city))
-  ipcMain.handle('asset:details', (_e, id: string) => requireClient().assetDetails(id))
+  ipcMain.handle('asset:details', (_e, id: string) => {
+    if (!isValidId(id)) throw new Error(t('err.invalidId'))
+    return requireClient().assetDetails(id)
+  })
 
   ipcMain.handle('basket:list', () => basket?.list() ?? [])
-  ipcMain.handle('basket:add', (_e, ids: string[]) => basket?.add(ids) ?? 0)
-  ipcMain.handle('basket:remove', (_e, ids: string[]) => basket?.remove(ids))
-  ipcMain.handle('basket:retry', (_e, ids: string[]) => basket?.retry(ids))
+  ipcMain.handle('basket:add', (_e, ids: string[]) => basket?.add(cleanIds(ids)) ?? 0)
+  ipcMain.handle('basket:remove', (_e, ids: string[]) => basket?.remove(cleanIds(ids)))
+  ipcMain.handle('basket:retry', (_e, ids: string[]) => basket?.retry(cleanIds(ids)))
   ipcMain.handle('basket:clear', async () => {
     if (!win || !basket) return null
     const count = basket.list().length
@@ -195,7 +228,7 @@ function registerIpc(): void {
       event.returnValue = result
       return
     }
-    const ready = basket.readyPaths(ids)
+    const ready = basket.readyPaths(cleanIds(ids))
     result.skipped = ready.skipped
     if (ready.paths.length) {
       const firstId = ready.ids.find((id) => cachedThumbPath(id))
@@ -211,7 +244,7 @@ function registerIpc(): void {
     }
     event.returnValue = result
   })
-  ipcMain.handle('basket:resetDragged', (_e, ids?: string[]) => basket?.resetDragged(ids))
+  ipcMain.handle('basket:resetDragged', (_e, ids?: string[]) => basket?.resetDragged(ids === undefined ? undefined : cleanIds(ids)))
 
   // Updates
   ipcMain.handle('update:get', () => getUpdateState())

@@ -9,9 +9,13 @@ import { app, protocol } from 'electron'
 import { existsSync, mkdirSync } from 'node:fs'
 import { readFile, readdir, stat, unlink, utimes, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { isValidId } from '../shared/types'
 import type { ImmichClient } from './immich'
 
 export const SCHEME = 'immich'
+
+/** Maximum thumbnail/image size in bytes: protects disk and memory against a hostile server. */
+export const MAX_THUMB_BYTES = 20 * 1024 * 1024
 
 /** Must be called before the app is ready. */
 export function registerSchemePrivileges(): void {
@@ -63,10 +67,17 @@ export function cachedThumbPath(assetId: string): string | null {
 export function registerProtocol(getClient: () => ImmichClient | null, getCacheMb: () => number): void {
   mkdirSync(cacheDir(), { recursive: true })
   protocol.handle(SCHEME, async (request) => {
-    const url = new URL(request.url)
+    let url: URL
+    let id: string
+    try {
+      url = new URL(request.url)
+      id = decodeURIComponent(url.pathname.replace(/^\//, ''))
+    } catch {
+      return new Response('bad id', { status: 400 })
+    }
+    // The id also ends up in the cache file name, so it is validated strictly.
+    if (!isValidId(id)) return new Response('bad id', { status: 400 })
     const kind = url.hostname
-    const id = decodeURIComponent(url.pathname.replace(/^\//, ''))
-    if (!/^[0-9a-fA-F-]{8,64}$/.test(id)) return new Response('bad id', { status: 400 })
 
     const cacheable = kind === 'thumb' || kind === 'person'
     const cacheFile = join(cacheDir(), `${kind}-${id}`)
@@ -92,6 +103,7 @@ export function registerProtocol(getClient: () => ImmichClient | null, getCacheM
     try {
       const res = await client.raw(target[0], target[1])
       const buf = Buffer.from(await res.arrayBuffer())
+      if (buf.length > MAX_THUMB_BYTES) return new Response('too large', { status: 413 })
       if (cacheable) {
         await writeFile(cacheFile, buf).catch(() => undefined)
         if (++writesSincePrune > 500) {
