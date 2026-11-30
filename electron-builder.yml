@@ -31,7 +31,21 @@ publish:
   owner: villesavolainen
   repo: photo-picker-for-immich
   releaseType: release
+# macOS: one universal .dmg for Apple silicon and Intel Macs. Not signed with an Apple Developer ID:
+# "-" signs it ad hoc, which Apple silicon requires for the app to run at all. Users open it once
+# with System Settings → Privacy & Security → Open Anyway. Unsigned apps cannot update themselves
+# on macOS, so the app only checks for new versions and links to the download (src/main/updater.ts).
 mac:
-  target: dmg
+  target:
+    - target: dmg
+      arch: [universal]
   icon: resources/icon.png
   category: public.app-category.photography
+  identity: '-'
+  hardenedRuntime: false
+  notarize: false
+  artifactName: Photo-Picker-for-Immich-${version}-mac.${ext}
+dmg:
+  title: Photo Picker for Immich ${version}
+  # No .blockmap: macOS updates are downloaded by the user.
+  writeUpdateInfo: false

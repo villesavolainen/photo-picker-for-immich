@@ -10,6 +10,10 @@ let version = ''
 export function setPlatform(p: string): void {
   platform = p
 }
+/** Whether the app runs on macOS. */
+export function isMac(): boolean {
+  return platform === 'darwin'
+}
 export function setAppVersion(v: string): void {
   version = v
 }

@@ -31,7 +31,7 @@ Photo Picker poistaa välivaiheet. Kirjastoa selataan samaan tapaan kuin Immichi
 - **Pienoiskori:** **Ctrl+M** tai *Pienoiskori*-nappi pienentää sovelluksen kapeaksi palkiksi näytön oikeaan reunaan, ja palkki pysyy aina muiden ikkunoiden päällä. Kohdeohjelma voi olla koko näytön kokoisena palkin alla, ja kuvat raahataan palkista suoraan siihen. Palkkia voi siirtää ja leventää, ja sijainti muistetaan. Käytetyt kuvat voi piilottaa. Koko näkymään palataan yläreunan *Koko näkymä* -napista, Ctrl+M:llä, tuplaklikkaamalla missä tahansa palkissa tai tehtäväpalkista.
 - **RAW-kuvat:** kameran RAW-tiedostot (NEF, CR2, CR3, ARW, DNG, RAF, ORF, RW2 ja muut) tunnistetaan korissa. Useimmat muut ohjelmat eivät avaa niitä, joten sovellus voi muuntaa ne JPG:ksi. Asetus *RAW-kuvat: muunnetaanko JPG:ksi?* on *Kysy* (oletus), *Kyllä* tai *Ei*. *Kysy*-asetuksella koriin tulee kysymys, kun RAW-kuvia lisätään ensimmäisen kerran, ja *Muista valinta* tallentaa vastauksen asetukseksi. Muunnetut kuvat merkitään *NEF → JPG*, ja muunnoksesta kerrotaan lyhyellä ilmoituksella. JPG on Immichin täysikokoinen kuva, jos palvelin on luonut sellaisen, ja muuten kameran RAW-tiedostoon tallentama täysikokoinen JPEG. Kuvan suunta ja kuvausaika säilyvät.
 - **Esikatselu:** kaksoisklikkaus avaa kuvan, ja nuolinäppäimillä selataan.
-- **Automaattiset päivitykset:** sovellus tarkistaa uuden version aina käynnistyessään ja kerran päivässä, jos se on pitkään auki (tarkistuksen voi kytkeä pois) tai kun asetuksista valitaan *Tarkista nyt*. Kun uusi versio löytyy, yläreunaan tulee palkki, jossa on *Päivitä nyt* -nappi. Latauksen jälkeen *Käynnistä uudelleen ja päivitä* asentaa sen. Ladattu päivitys asennetaan myös, kun sovellus suljetaan.
+- **Automaattiset päivitykset:** sovellus tarkistaa uuden version aina käynnistyessään ja kerran päivässä, jos se on pitkään auki (tarkistuksen voi kytkeä pois) tai kun asetuksista valitaan *Tarkista nyt*. Kun uusi versio löytyy, yläreunaan tulee palkki, jossa on *Päivitä nyt* -nappi. Latauksen jälkeen *Käynnistä uudelleen ja päivitä* asentaa sen. Ladattu päivitys asennetaan myös, kun sovellus suljetaan. macOS:ssä sovellus kertoo uudesta versiosta ja antaa latauslinkin, mutta ei asenna päivitystä itse (ks. alla).
 - **Mitä uutta:** päivityksen jälkeen sivupalkkiin tulee pieni muistutus, josta pääsee julkaisutietoihin. Mitään ei avaudu itsestään. Kaikkien versioiden julkaisutiedot löytyvät aina kohdasta *Asetukset → Päivitykset → Julkaisutiedot* tai klikkaamalla versionumeroa sivupalkin alareunassa. Julkaisutiedot ovat englanniksi.
 - **Kielet:** suomi ja englanti. Sovellus käyttää käyttöjärjestelmän kieltä, ja jos sitä ei tueta, englantia. Kielen voi vaihtaa asetuksista.
 - **Turvallisuus:** API-avain salataan käyttöjärjestelmän omalla salauksella, eikä se poistu sovelluksen pääprosessista; asetustiedosto on luettavissa vain omalla käyttäjätililläsi. Palvelimen osoitteen pitää käyttää HTTPS:ää (salaamaton HTTP käy vain paikalliseen osoitteeseen). Jos käyttöjärjestelmä ei tarjoa salausta (esim. Linux ilman keyringiä), avain tallennetaan salaamattomana ja sovellus näyttää siitä varoituksen. Pikkukuvat välimuistitetaan levylle (oletus 2 Gt).
@@ -40,12 +40,13 @@ Sovellus vain lukee Immichiä: se ei lataa palvelimelle, muokkaa eikä poista mi
 
 ## Käyttöönotto
 
-1. Lataa uusin `Photo-Picker-for-Immich-Setup-*.exe` [Releases-sivulta](../../releases) ja aja se.
-   Asennusohjelmaa ei ole allekirjoitettu. Jos Windows näyttää varoituksen "Windows suojasi tietokonettasi", valitse **Lisätietoja → Suorita silti**.
+1. Lataa sovellus [Releases-sivulta](../../releases):
+   - **Windows:** `Photo-Picker-for-Immich-Setup-*.exe`. Aja se. Asennusohjelmaa ei ole allekirjoitettu. Jos Windows näyttää varoituksen "Windows suojasi tietokonettasi", valitse **Lisätietoja → Suorita silti**.
+   - **macOS:** `Photo-Picker-for-Immich-*-mac.dmg` (sama sovellus Apple silicon- ja Intel-Maceille). Avaa se ja raahaa sovellus *Ohjelmat*-kansioon. Sovellusta ei ole allekirjoitettu Applen kehittäjätunnuksella, joten ensimmäisellä kerralla macOS ilmoittaa, ettei se voi tarkistaa sovellusta. Sulje ilmoitus, avaa **Järjestelmäasetukset → Tietosuoja ja turvallisuus** ja valitse Photo Picker for Immichin kohdalta **Avaa silti**.
 2. Luo käyttäjän API-avain Immichissä (ohje alla).
 3. Käynnistä sovellus ja anna Immich-palvelimen osoite ja API-avain.
 
-Alkuperäiset kuvat ladataan oletuksena kansioon `Kuvat\Photo Picker`. Kansion voi vaihtaa asetuksista.
+Alkuperäiset kuvat ladataan oletuksena kansioon `Kuvat\Photo Picker` (macOS: `Kuvat/Photo Picker`). Kansion voi vaihtaa asetuksista.
 
 ### API-avain
 
@@ -60,7 +61,8 @@ Tarkat oikeuksien nimet näkyvät Immichin avainnäkymässä. Sovellus on tehty 
 
 ## Tunnetut rajoitukset
 
-- Tuettu alusta on Windows. macOS-versio on määritelty, mutta sitä ei ole testattu.
+- Tuetut alustat ovat Windows ja macOS. macOS-sovellusta ei ole allekirjoitettu: se pitää avata kerran **Avaa silti** -valinnalla, ja päivitykset ladataan ja asennetaan käsin (raahaa uusi sovellus *Ohjelmat*-kansioon vanhan tilalle). Päivityksen jälkeen macOS voi kysyä kerran, saako sovellus käyttää avainnippuun tallennettua avaintaan. Valitse *Salli aina*.
+- macOS:ssä pienoiskoria siirretään yläosasta kuten Windowsissa. Koko näkymään palataan tuplaklikkaamalla yläosaa (tai mitä tahansa kohtaa korissa).
 - Se, hyväksyykö kohdeohjelma HEIC-kuvat, riippuu ohjelmasta.
 - Sovellus ei saa tietoa siitä, pudotettiinko kuva vai peruttiinko raahaus, joten kuva merkitään käytetyksi heti raahauksen alkaessa. Merkinnän saa pois klikkaamalla sitä tai napilla *Nollaa merkinnät*.
 - Osa ohjelmista vain viittaa tiedostoihin eikä kopioi niitä. Säilytä korin kansio, kunnes projekti on valmis.
@@ -75,6 +77,7 @@ npm run dev          # käynnistää sovelluksen kehitystilassa
 npm test             # testit mock-palvelinta vasten
 npm run typecheck
 npm run dist:win     # Windows-asennusohjelma kansioon dist/
+npm run dist:mac     # macOS-.dmg kansioon dist/ (Macilla)
 ```
 
 Käyttöliittymää voi kokeilla ilman oikeaa palvelinta mock-palvelimella: `node --experimental-strip-types test/mock-server.ts` (osoite `http://127.0.0.1:2283`, avain `test-key`).
@@ -83,15 +86,15 @@ Arkkitehtuuri ja käytännöt: [AGENTS.md](AGENTS.md).
 
 ## Julkaisut
 
-GitHub Actions rakentaa Windows-asennusohjelman (`.github/workflows/release.yml`):
+GitHub Actions rakentaa Windows-asennusohjelman ja macOS-sovelluksen GitHubin Windows- ja Mac-koneilla ja julkaisee molemmat samassa julkaisussa (`.github/workflows/release.yml`):
 
 - **Muutosloki:** jokainen käyttäjälle näkyvä muutos kirjataan [CHANGELOG.md](CHANGELOG.md)-tiedostoon *Unreleased*-otsikon alle samalla kun se tehdään.
-- **Julkaisu:** pushaa uusi tagi muodossa `vX.Y.Z`, esimerkiksi `git tag v1.1.0 && git push origin v1.1.0`. Työnkulku ottaa sovelluksen version tagista, rakentaa asennusohjelman ja julkaisee sen automaattisesti. Julkaisutiedotteeseen tulevat muutoslokin *Unreleased*-kohdat, asennusohjeet ja linkki kaikkiin muutoksiin. Samat tiedot rakennetaan sovellukseen sen *Mitä uutta* -näkymää varten. Julkaisun jälkeen työnkulku siirtää kohdat uuden version alle `CHANGELOG.md`:ssä ja committaa sen `main`iin (tee pull ennen seuraavaa muutosta). Tähän menee noin 10 minuuttia. `package.json`ia ei tarvitse päivittää etukäteen.
+- **Julkaisu:** pushaa uusi tagi muodossa `vX.Y.Z`, esimerkiksi `git tag v1.1.0 && git push origin v1.1.0`. Työnkulku ottaa sovelluksen version tagista, rakentaa Windows-asennusohjelman ja macOS-`.dmg`:n ja julkaisee ne automaattisesti. Julkaisutiedotteeseen tulevat muutoslokin *Unreleased*-kohdat, asennusohjeet ja linkki kaikkiin muutoksiin. Samat tiedot rakennetaan sovellukseen sen *Mitä uutta* -näkymää varten. Julkaisun jälkeen työnkulku siirtää kohdat uuden version alle `CHANGELOG.md`:ssä ja committaa sen `main`iin (tee pull ennen seuraavaa muutosta). Tähän menee noin 10 minuuttia. `package.json`ia ei tarvitse päivittää etukäteen.
 - Jos *Unreleased* on tyhjä, julkaisuun tulee sen sijaan GitHubin muodostama muutoslista.
 - Tagi, jossa on pääte, esimerkiksi `v1.1.0-beta.1`, julkaistaan esiversiona (pre-release). Asennetut sovellukset eivät päivity esiversioihin.
 - Julkaisun voi tehdä myös GitHubissa (*Releases → Draft a new release*) uudella tagilla, jolloin asennusohjelma ja päivitystiedostot liitetään siihen. Jos kuvauksen jättää tyhjäksi, siihen täytetään muutoslokin tiedot.
-- Asennetut sovellukset löytävät uuden version julkaisun `latest.yml`-tiedostosta, joten repositorion ja julkaisujen pitää olla julkisia.
-- **Kokeiluversio ilman julkaisua:** *Actions → Windows installer → Run workflow*. `.exe` löytyy ajon *Artifacts*-osiosta.
+- Asennetut Windows-sovellukset löytävät uuden version julkaisun `latest.yml`-tiedostosta ja Mac-sovellukset GitHubin uusimman julkaisun tiedoista, joten repositorion ja julkaisujen pitää olla julkisia.
+- **Kokeiluversio ilman julkaisua:** *Actions → Release → Run workflow*. `.exe` ja `.dmg` löytyvät ajon *Artifacts*-osiosta.
 
 ## Rakenne
 

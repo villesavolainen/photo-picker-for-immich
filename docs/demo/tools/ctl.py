@@ -6,7 +6,7 @@ def call(**kw):
     r = urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:9999', data=json.dumps(kw).encode()), timeout=20)
     j = json.loads(r.read())
     if not j['ok']: raise RuntimeError(j['err'])
-    return j['out']
+    return j.get('out')
 def js(code, win='main'): return call(win=win, code=code)
 def bounds(win='main'): return call(win=win, op='bounds')
 def rect(sel, win='main', index=0):

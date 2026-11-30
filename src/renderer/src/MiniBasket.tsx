@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../../shared/i18n'
 import { sortBasket, type BasketItem } from '../../shared/types'
 import { SortSelect, useBasketSort } from './basketSort'
 import { FormatBadge, RawPrompt, useConversionNotice } from './components/RawPrompt'
-import { miniShortcutLabel, thumbUrl } from './util'
+import { isMac, miniShortcutLabel, thumbUrl } from './util'
 
 /**
  * Mini basket: a narrow strip that stays on top of other windows. Ready photos are dragged from
@@ -43,6 +43,26 @@ export function MiniBasket(): React.JSX.Element {
     else if (res.skipped > 0) setNotice(t('mini.skipped', { n: res.skipped }))
   }
 
+  // macOS: the page moves the window itself, so a double-click on the header still reaches it.
+  const dragging = useRef(false)
+  const headerDrag = {
+    onPointerDown: (e: React.PointerEvent): void => {
+      if (e.button !== 0) return
+      dragging.current = true
+      e.currentTarget.setPointerCapture(e.pointerId)
+      window.api.miniDrag('start', e.screenX, e.screenY)
+    },
+    onPointerMove: (e: React.PointerEvent): void => {
+      if (dragging.current) window.api.miniDrag('move', e.screenX, e.screenY)
+    },
+    onPointerUp: (e: React.PointerEvent): void => {
+      if (!dragging.current) return
+      dragging.current = false
+      e.currentTarget.releasePointerCapture(e.pointerId)
+      window.api.miniDrag('end')
+    }
+  }
+
   const onDoubleClick = (e: React.MouseEvent): void => {
     // Controls have their own actions; elsewhere a double-click returns to the full view.
     if ((e.target as HTMLElement).closest('button, input, select, label')) return
@@ -65,7 +85,7 @@ export function MiniBasket(): React.JSX.Element {
         </span>
       </button>
 
-      <header className="mini-head">
+      <header className={`mini-head${isMac() ? ' is-js-drag' : ''}`} {...(isMac() ? headerDrag : {})}>
         <strong>{t('basket.title')}</strong>
         <span className="small muted">
           {ordered.length === 0

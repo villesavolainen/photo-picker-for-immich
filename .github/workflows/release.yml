@@ -1,6 +1,6 @@
-# Builds the Windows installer.
+# Builds the Windows installer and the macOS app, and publishes them as a GitHub release.
 #
-# - New tag vX.Y.Z (e.g. v1.1.0): builds the installer and publishes the release automatically.
+# - New tag vX.Y.Z (e.g. v1.1.0): builds both and publishes the release automatically.
 #   The app version is taken from the tag, so package.json does not need a bump first.
 #   A tag with a suffix (e.g. v1.1.0-beta.1) is published as a pre-release.
 # - Release notes come from CHANGELOG.md: the version's own section, or else "## Unreleased".
@@ -9,10 +9,10 @@
 #   committed to main.
 # - If the release was already created on the GitHub website, the files are attached to it
 #   (and the changelog notes are added only if its description is empty).
-# - Manual run (Actions → Windows installer → Run workflow): builds the installer into the
-#   run's Artifacts without publishing a release.
+# - Manual run (Actions → Release → Run workflow): builds both into the run's Artifacts without
+#   publishing a release.
 
-name: Windows installer
+name: Release
 
 on:
   push:
@@ -24,12 +24,25 @@ permissions:
 
 jobs:
   build:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            dist: dist:win
+            artifact: windows
+            files: |
+              dist/*.exe
+              dist/*.exe.blockmap
+              dist/latest.yml
+          - os: macos-latest
+            dist: dist:mac
+            artifact: mac
+            files: |
+              dist/*.dmg
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          # Full history and tags, to find the previous version for the compare link.
-          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -63,42 +76,63 @@ jobs:
 
       - run: npm test
 
-      - name: Build installer
-        run: npm run dist:win -- --publish never
+      - name: Build
+        run: npm run ${{ matrix.dist }} -- --publish never
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Photo-Picker-for-Immich-Setup
-          path: |
-            dist/*.exe
-            dist/*.exe.blockmap
-            dist/latest.yml
+          name: Photo-Picker-for-Immich-${{ matrix.artifact }}
+          path: ${{ matrix.files }}
           if-no-files-found: error
 
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history and tags, to find the previous version for the compare link.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          exe="Photo-Picker-for-Immich-Setup-${GITHUB_REF_NAME#v}.exe"
+          v="${GITHUB_REF_NAME#v}"
+          exe="Photo-Picker-for-Immich-Setup-$v.exe"
+          dmg="Photo-Picker-for-Immich-$v-mac.dmg"
           # Besides the installer, the release needs latest.yml and the .blockmap: the installed
-          # app uses them to detect and download new versions.
-          files=(dist/*.exe dist/*.exe.blockmap dist/latest.yml)
+          # Windows app uses them to detect and download new versions. The Mac app looks for the .dmg.
+          files=("dist/$exe" "dist/$exe.blockmap" dist/latest.yml "dist/$dmg")
           for f in "${files[@]}"; do
-            if [ ! -f "$f" ]; then echo "::error::Missing: $f"; exit 1; fi
+            if [ ! -f "$f" ]; then echo "::error::Missing: $f"; ls -la dist; exit 1; fi
           done
           # Release notes: the changes from CHANGELOG.md, install instructions, and a link
           # comparing with the previous tag.
-          changes="$(node scripts/changelog.mjs notes "${GITHUB_REF_NAME#v}")"
+          changes="$(node scripts/changelog.mjs notes "$v")"
           prev="$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
           notes_file="$RUNNER_TEMP/release-notes.md"
           {
             if [ -n "$changes" ]; then printf '%s\n\n' "$changes"; fi
             printf '## Install\n\n'
+            printf '### Windows\n\n'
             printf 'If you already have Photo Picker for Immich, the app offers this update automatically (or choose **Settings → Check now**).\n\n'
             printf 'New install: download **%s** below and run it. Settings and the photo basket carry over from earlier versions.\n\n' "$exe"
-            printf 'The installer is not code-signed. If Windows shows "Windows protected your PC", choose **More info → Run anyway**.\n'
+            printf 'The installer is not code-signed. If Windows shows "Windows protected your PC", choose **More info → Run anyway**.\n\n'
+            printf '### macOS\n\n'
+            printf 'Download **%s** below (one app for Apple silicon and Intel Macs), open it and drag the app to Applications. When updating, replace the old app; settings and the photo basket are kept.\n\n' "$dmg"
+            printf 'The app is not signed with an Apple Developer ID. The first time, macOS says it cannot verify the app: close the message, open **System Settings → Privacy & Security**, and choose **Open Anyway** next to Photo Picker for Immich. The Mac app tells you when a new version is available but does not install it itself.\n'
             if [ -n "$prev" ]; then
               printf '\n**Full changelog:** https://github.com/%s/compare/%s...%s\n' "$GITHUB_REPOSITORY" "$prev" "$GITHUB_REF_NAME"
             fi

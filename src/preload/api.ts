@@ -55,6 +55,8 @@ export interface ImmichApi {
   openMini(): Promise<void>
   /** Closes the mini basket and restores the main window. */
   closeMini(): Promise<void>
+  /** Moves the mini basket from its header (macOS), with the pointer's screen coordinates. */
+  miniDrag(phase: 'start' | 'move' | 'end', screenX?: number, screenY?: number): void
 
   /** Release notes bundled with the app, and whether the reminder should show. */
   releaseNotes(): Promise<ReleaseNotes>

@@ -7,20 +7,27 @@
 //
 // Updates work in the installed Windows app. For testing, the PHOTO_PICKER_UPDATE_URL environment
 // variable points the updater at your own server (generic provider), also in development.
+//
+// macOS: the app is not signed with an Apple Developer ID, and macOS only lets signed apps update
+// themselves. There the app only checks the latest GitHub release and offers a download link
+// (status 'available' with downloadUrl). PHOTO_PICKER_RELEASES_API points that check at another
+// URL for testing.
 
-import { app } from 'electron'
+import { app, net } from 'electron'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { autoUpdater, NsisUpdater, type AppUpdater } from 'electron-updater'
 import type { UpdateState } from '../shared/types'
 import { getLastUpdateCheck, getSettings, setLastUpdateCheck } from './settings'
-import { isCheckDue, POLL_INTERVAL_MS, STARTUP_DELAY_MS } from './updateSchedule'
+import { isCheckDue, isNewerVersion, POLL_INTERVAL_MS, STARTUP_DELAY_MS } from './updateSchedule'
 
 const OWNER = 'villesavolainen'
 const REPO = 'photo-picker-for-immich'
 export const RELEASES_URL = `https://github.com/${OWNER}/${REPO}/releases`
 
 let updater: AppUpdater | null = null
+/** Check-only mode (macOS): the latest release is looked up, the user downloads it. */
+let checkOnly = false
 let state: UpdateState = { status: 'unsupported' }
 let checkIsManual = false
 let notify: (s: UpdateState) => void = () => undefined
@@ -58,6 +65,13 @@ export function initUpdater(opts: { onChange(s: UpdateState): void; beforeInstal
     // Releases come from GitHub; owner and repo are set under publish in electron-builder.yml.
     updater = autoUpdater
   }
+  if (!updater && (process.env.PHOTO_PICKER_RELEASES_API || (process.platform === 'darwin' && app.isPackaged))) {
+    checkOnly = true
+  }
+  if (checkOnly) {
+    startSchedule()
+    return
+  }
   if (!updater) {
     state = { status: 'unsupported' }
     return
@@ -83,26 +97,48 @@ export function initUpdater(opts: { onChange(s: UpdateState): void; beforeInstal
   // Errors are handled in the catch blocks of checkForUpdates and downloadUpdate.
   updater.on('error', () => undefined)
 
+  startSchedule()
+}
+
+function startSchedule(): void {
   state = { status: 'idle', lastCheck: getLastUpdateCheck() }
   // Every start checks; while the app stays open, it checks again once a day.
   setTimeout(() => maybeAutoCheck(true), STARTUP_DELAY_MS)
   setInterval(() => maybeAutoCheck(false), POLL_INTERVAL_MS)
 }
 
+/** Check-only mode: compares the latest GitHub release with this version. */
+async function checkLatestRelease(): Promise<void> {
+  const url = process.env.PHOTO_PICKER_RELEASES_API ?? `https://api.github.com/repos/${OWNER}/${REPO}/releases/latest`
+  const res = await net.fetch(url, { headers: { Accept: 'application/vnd.github+json' } })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const release = (await res.json()) as {
+    tag_name?: string
+    html_url?: string
+    assets?: { name?: string; browser_download_url?: string }[]
+  }
+  const version = String(release.tag_name ?? '').replace(/^v/, '')
+  if (!version || !isNewerVersion(version, app.getVersion())) return
+  const notesUrl = release.html_url ?? `${RELEASES_URL}/tag/v${version}`
+  const dmg = release.assets?.find((a) => a.name?.endsWith('.dmg'))?.browser_download_url
+  setState({ status: 'available', version, notesUrl, downloadUrl: dmg ?? notesUrl })
+}
+
 /** Automatic check, if enabled: at startup always, later when a day has passed since the last one. */
 function maybeAutoCheck(atStartup: boolean): void {
-  if (!updater || !getSettings().autoUpdate) return
+  if ((!updater && !checkOnly) || !getSettings().autoUpdate) return
   if (state.status === 'downloading' || state.status === 'ready' || state.status === 'checking') return
   if (atStartup || isCheckDue(getLastUpdateCheck(), Date.now())) void checkForUpdates(false)
 }
 
 export async function checkForUpdates(manual: boolean): Promise<UpdateState> {
-  if (!updater) return state
+  if (!updater && !checkOnly) return state
   if (state.status === 'checking' || state.status === 'downloading' || state.status === 'ready') return state
   checkIsManual = manual
   setState({ status: 'checking', manual })
   try {
-    await updater.checkForUpdates()
+    if (updater) await updater.checkForUpdates()
+    else await checkLatestRelease()
     setLastUpdateCheck(Date.now())
     // No event fired (e.g. updates are disabled): treat it as no update.
     // The state is read through the getter because event handlers may have changed it meanwhile.

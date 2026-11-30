@@ -113,7 +113,11 @@ export type UpdateState =
   | { status: 'idle'; lastCheck: number | null }
   | { status: 'checking'; manual: boolean }
   | { status: 'none'; lastCheck: number; manual: boolean }
-  | { status: 'available'; version: string; notesUrl: string }
+  /**
+   * `downloadUrl` is set where the app cannot update itself (the unsigned macOS app): the user
+   * downloads the new version from there instead of "Update now".
+   */
+  | { status: 'available'; version: string; notesUrl: string; downloadUrl?: string }
   | { status: 'downloading'; version: string; percent: number }
   | { status: 'ready'; version: string }
   | { status: 'error'; message: string; during: 'check' | 'download'; manual: boolean }

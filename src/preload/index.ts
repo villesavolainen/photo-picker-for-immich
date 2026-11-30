@@ -35,6 +35,7 @@ const api: ImmichApi = {
 
   openMini: () => ipcRenderer.invoke('mini:open'),
   closeMini: () => ipcRenderer.invoke('mini:close'),
+  miniDrag: (phase, x, y) => ipcRenderer.send(`mini:drag${phase === 'start' ? 'Start' : phase === 'move' ? 'Move' : 'End'}`, x, y),
 
   releaseNotes: () => ipcRenderer.invoke('notes:get'),
   markNotesSeen: () => ipcRenderer.invoke('notes:seen'),

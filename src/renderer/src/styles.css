@@ -1410,3 +1410,16 @@ select:focus {
   gap: 6px;
   cursor: pointer;
 }
+
+/* macOS: the mini basket header moves the window from the page (see MiniBasket.tsx). */
+.mini-head.is-js-drag {
+  -webkit-app-region: no-drag;
+  user-select: none;
+  touch-action: none;
+}
+
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}

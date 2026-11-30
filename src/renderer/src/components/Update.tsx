@@ -33,9 +33,16 @@ export function UpdateBar(): React.JSX.Element | null {
         <button type="button" className="btn ghost" onClick={() => setDismissed(state.version)}>
           {t('update.later')}
         </button>
-        <button type="button" className="btn primary" onClick={() => window.api.downloadUpdate()}>
-          {t('update.updateNow')}
-        </button>
+        {state.downloadUrl ? (
+          // macOS: the app cannot update itself; the new version is downloaded in the browser.
+          <a className="btn primary" href={state.downloadUrl} target="_blank" rel="noreferrer">
+            {t('update.download')}
+          </a>
+        ) : (
+          <button type="button" className="btn primary" onClick={() => window.api.downloadUpdate()}>
+            {t('update.updateNow')}
+          </button>
+        )}
       </div>
     )
   }
@@ -108,9 +115,15 @@ export function UpdateSettings({
         status = (
           <>
             {t('update.available', { version: state.version })}{' '}
-            <button type="button" className="link-btn" onClick={() => window.api.downloadUpdate()}>
-              {t('update.updateNow')}
-            </button>
+            {state.downloadUrl ? (
+              <a className="link-btn" href={state.downloadUrl} target="_blank" rel="noreferrer">
+                {t('update.download')}
+              </a>
+            ) : (
+              <button type="button" className="link-btn" onClick={() => window.api.downloadUpdate()}>
+                {t('update.updateNow')}
+              </button>
+            )}
           </>
         )
         break
