@@ -92,17 +92,6 @@ export function BasketPanel(): React.JSX.Element {
         }
       }}
     >
-      <div className="basket-head">
-        <h2>{t('basket.title')}</h2>
-        <div className="muted small">
-          {ordered.length === 0
-            ? t('basket.empty')
-            : t('basket.status', { photos: t('photos', { n: ordered.length }), ready }) +
-              (loading ? t('basket.loading', { n: loading }) : '')}
-        </div>
-        {ordered.length > 1 && <SortSelect value={sort} onChange={setSort} />}
-      </div>
-
       <button
         type="button"
         className="mini-launch"
@@ -116,6 +105,17 @@ export function BasketPanel(): React.JSX.Element {
         </span>
         <kbd>{shortcut}</kbd>
       </button>
+
+      <div className="basket-head">
+        <h2>{t('basket.title')}</h2>
+        <div className="muted small">
+          {ordered.length === 0
+            ? t('basket.empty')
+            : t('basket.status', { photos: t('photos', { n: ordered.length }), ready }) +
+              (loading ? t('basket.loading', { n: loading }) : '')}
+        </div>
+        {ordered.length > 1 && <SortSelect value={sort} onChange={setSort} />}
+      </div>
 
       {ordered.length > 0 && (
         <div
