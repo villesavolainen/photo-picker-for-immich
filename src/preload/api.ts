@@ -13,6 +13,7 @@ import type {
   Settings,
   SettingsUpdate,
   TimeBucket,
+  ReleaseNotes,
   TimelineFilter,
   UpdateState
 } from '../shared/types'
@@ -52,6 +53,11 @@ export interface ImmichApi {
   openMini(): Promise<void>
   /** Closes the mini basket and restores the main window. */
   closeMini(): Promise<void>
+
+  /** Release notes bundled with the app, and whether the reminder should show. */
+  releaseNotes(): Promise<ReleaseNotes>
+  /** Hides the "What's new" reminder for this version. */
+  markNotesSeen(): Promise<void>
 
   /** App updates. */
   getUpdateState(): Promise<UpdateState>

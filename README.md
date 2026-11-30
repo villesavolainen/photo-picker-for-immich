@@ -28,6 +28,7 @@ Photo Picker removes the middle steps. You browse your library the same way as i
 - **Mini basket:** press **Ctrl+M** or the *Mini basket* button and the app shrinks into a narrow strip at the right edge of the screen that always stays on top. Keep the target app full screen underneath and drag photos from the strip directly onto it. The strip can be moved and resized, and its position is remembered. Used photos can be hidden. Return to the full view with the *Full view* button at the top, Ctrl+M, a double-click anywhere in the strip, or the taskbar.
 - **Preview:** double-click a photo; the arrow keys browse.
 - **Automatic updates:** the app checks for a new version once a day (you can turn this off) or when you click *Check now* in Settings. When one is found, a bar at the top offers *Update now*; after the download, *Restart and update* installs it. A downloaded update is also installed when you close the app.
+- **What's new:** after an update, a small reminder in the sidebar links to the release notes. Nothing opens by itself. The notes for every version are always available under *Settings → Updates → Release notes*, or by clicking the version number at the bottom of the sidebar.
 - **Languages:** English and Finnish. The app follows the system language and falls back to English if the system language is not supported. You can change the language in Settings.
 - **Security:** the API key is encrypted with the operating system's own encryption and never leaves the app's main process; the settings file is readable only by your user account. The server address must use HTTPS (plain HTTP is only allowed for local addresses). If the OS offers no encryption (e.g. Linux without a keyring), the key is stored unencrypted and the app warns you about it. Thumbnails are cached on disk (2 GB by default).
 
@@ -80,9 +81,11 @@ See [AGENTS.md](AGENTS.md) for architecture notes and conventions.
 
 GitHub Actions builds the Windows installer (`.github/workflows/release.yml`):
 
-- **Release:** push a new tag in the form `vX.Y.Z`, for example `git tag v1.1.0 && git push origin v1.1.0`. The workflow takes the app version from the tag, builds the installer and publishes the release automatically, with release notes generated from the changes since the previous tag. It takes about 10 minutes. There is no need to update `package.json` first.
+- **Changelog:** every user-facing change is added to [CHANGELOG.md](CHANGELOG.md) under *Unreleased* as it is made.
+- **Release:** push a new tag in the form `vX.Y.Z`, for example `git tag v1.1.0 && git push origin v1.1.0`. The workflow takes the app version from the tag, builds the installer and publishes the release automatically. The release notes are the *Unreleased* entries from the changelog, plus install instructions and a link to the full list of changes. The same notes are built into the app for its *What's new* view. After the release the workflow moves the entries under the new version in `CHANGELOG.md` and commits that to `main` (pull before your next change). It takes about 10 minutes. There is no need to update `package.json` first.
+- If *Unreleased* is empty, the release gets GitHub's generated list of changes instead.
 - A tag with a suffix, such as `v1.1.0-beta.1`, is published as a pre-release. Installed apps don't update to pre-releases.
-- You can also create the release on GitHub (*Releases → Draft a new release*) with a new tag; the installer and update files are then attached to that release.
+- You can also create the release on GitHub (*Releases → Draft a new release*) with a new tag; the installer and update files are then attached to that release. If you leave its description empty, the changelog notes are filled in.
 - Installed apps find the new version through the release's `latest.yml`, so the repository and its releases must be public.
 - **Test build without a release:** *Actions → Windows installer → Run workflow*. The `.exe` is in the run's *Artifacts*.
 

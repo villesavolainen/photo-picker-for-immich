@@ -1125,6 +1125,139 @@ select:focus {
   padding: 2px 10px 0;
 }
 
+.link-plain {
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.link-plain:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* "What's new" reminder in the sidebar after an update */
+.whats-new-reminder {
+  display: flex;
+  align-items: flex-start;
+  margin: 0 0 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+}
+
+.whats-new-open {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 4px 8px 10px;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.whats-new-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.whats-new-link {
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.whats-new-open:hover .whats-new-link {
+  text-decoration: underline;
+}
+
+.whats-new-close {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin: 3px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.whats-new-close:hover {
+  background: var(--line);
+  color: inherit;
+}
+
+/* "What's new" view */
+.release-notes {
+  max-width: 680px;
+}
+
+.release {
+  padding: 4px 0 20px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+
+.release:last-child {
+  border-bottom: 0;
+}
+
+.release h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+}
+
+.release-badge {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.release h3 {
+  margin: 14px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.release ul {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+
+.release li {
+  margin: 4px 0;
+  line-height: 1.45;
+}
+
+.release p {
+  margin: 8px 0;
+  line-height: 1.45;
+}
+
+.release code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--line);
+  font-size: 0.92em;
+}
+
 /* Update bar */
 .update-bar {
   display: flex;

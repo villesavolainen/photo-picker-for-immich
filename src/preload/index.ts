@@ -35,6 +35,9 @@ const api: ImmichApi = {
   openMini: () => ipcRenderer.invoke('mini:open'),
   closeMini: () => ipcRenderer.invoke('mini:close'),
 
+  releaseNotes: () => ipcRenderer.invoke('notes:get'),
+  markNotesSeen: () => ipcRenderer.invoke('notes:seen'),
+
   getUpdateState: () => ipcRenderer.invoke('update:get'),
   checkForUpdates: () => ipcRenderer.invoke('update:check'),
   downloadUpdate: () => ipcRenderer.invoke('update:download'),

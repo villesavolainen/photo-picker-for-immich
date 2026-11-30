@@ -28,6 +28,7 @@ Photo Picker poistaa välivaiheet. Kirjastoa selataan samaan tapaan kuin Immichi
 - **Pienoiskori:** **Ctrl+M** tai *Pienoiskori*-nappi pienentää sovelluksen kapeaksi palkiksi näytön oikeaan reunaan, ja palkki pysyy aina muiden ikkunoiden päällä. Kohdeohjelma voi olla koko näytön kokoisena palkin alla, ja kuvat raahataan palkista suoraan siihen. Palkkia voi siirtää ja leventää, ja sijainti muistetaan. Käytetyt kuvat voi piilottaa. Koko näkymään palataan yläreunan *Koko näkymä* -napista, Ctrl+M:llä, tuplaklikkaamalla missä tahansa palkissa tai tehtäväpalkista.
 - **Esikatselu:** kaksoisklikkaus avaa kuvan, ja nuolinäppäimillä selataan.
 - **Automaattiset päivitykset:** sovellus tarkistaa uuden version kerran päivässä (tarkistuksen voi kytkeä pois) tai kun asetuksista valitaan *Tarkista nyt*. Kun uusi versio löytyy, yläreunaan tulee palkki, jossa on *Päivitä nyt* -nappi. Latauksen jälkeen *Käynnistä uudelleen ja päivitä* asentaa sen. Ladattu päivitys asennetaan myös, kun sovellus suljetaan.
+- **Mitä uutta:** päivityksen jälkeen sivupalkkiin tulee pieni muistutus, josta pääsee julkaisutietoihin. Mitään ei avaudu itsestään. Kaikkien versioiden julkaisutiedot löytyvät aina kohdasta *Asetukset → Päivitykset → Julkaisutiedot* tai klikkaamalla versionumeroa sivupalkin alareunassa. Julkaisutiedot ovat englanniksi.
 - **Kielet:** suomi ja englanti. Sovellus käyttää käyttöjärjestelmän kieltä, ja jos sitä ei tueta, englantia. Kielen voi vaihtaa asetuksista.
 - **Turvallisuus:** API-avain salataan käyttöjärjestelmän omalla salauksella, eikä se poistu sovelluksen pääprosessista; asetustiedosto on luettavissa vain omalla käyttäjätililläsi. Palvelimen osoitteen pitää käyttää HTTPS:ää (salaamaton HTTP käy vain paikalliseen osoitteeseen). Jos käyttöjärjestelmä ei tarjoa salausta (esim. Linux ilman keyringiä), avain tallennetaan salaamattomana ja sovellus näyttää siitä varoituksen. Pikkukuvat välimuistitetaan levylle (oletus 2 Gt).
 
@@ -80,9 +81,11 @@ Arkkitehtuuri ja käytännöt: [AGENTS.md](AGENTS.md).
 
 GitHub Actions rakentaa Windows-asennusohjelman (`.github/workflows/release.yml`):
 
-- **Julkaisu:** pushaa uusi tagi muodossa `vX.Y.Z`, esimerkiksi `git tag v1.1.0 && git push origin v1.1.0`. Työnkulku ottaa sovelluksen version tagista, rakentaa asennusohjelman ja julkaisee sen automaattisesti. Julkaisutiedotteeseen tulee GitHubin muodostama muutoslista edellisestä tagista. Tähän menee noin 10 minuuttia. `package.json`ia ei tarvitse päivittää etukäteen.
+- **Muutosloki:** jokainen käyttäjälle näkyvä muutos kirjataan [CHANGELOG.md](CHANGELOG.md)-tiedostoon *Unreleased*-otsikon alle samalla kun se tehdään.
+- **Julkaisu:** pushaa uusi tagi muodossa `vX.Y.Z`, esimerkiksi `git tag v1.1.0 && git push origin v1.1.0`. Työnkulku ottaa sovelluksen version tagista, rakentaa asennusohjelman ja julkaisee sen automaattisesti. Julkaisutiedotteeseen tulevat muutoslokin *Unreleased*-kohdat, asennusohjeet ja linkki kaikkiin muutoksiin. Samat tiedot rakennetaan sovellukseen sen *Mitä uutta* -näkymää varten. Julkaisun jälkeen työnkulku siirtää kohdat uuden version alle `CHANGELOG.md`:ssä ja committaa sen `main`iin (tee pull ennen seuraavaa muutosta). Tähän menee noin 10 minuuttia. `package.json`ia ei tarvitse päivittää etukäteen.
+- Jos *Unreleased* on tyhjä, julkaisuun tulee sen sijaan GitHubin muodostama muutoslista.
 - Tagi, jossa on pääte, esimerkiksi `v1.1.0-beta.1`, julkaistaan esiversiona (pre-release). Asennetut sovellukset eivät päivity esiversioihin.
-- Julkaisun voi tehdä myös GitHubissa (*Releases → Draft a new release*) uudella tagilla, jolloin asennusohjelma ja päivitystiedostot liitetään siihen.
+- Julkaisun voi tehdä myös GitHubissa (*Releases → Draft a new release*) uudella tagilla, jolloin asennusohjelma ja päivitystiedostot liitetään siihen. Jos kuvauksen jättää tyhjäksi, siihen täytetään muutoslokin tiedot.
 - Asennetut sovellukset löytävät uuden version julkaisun `latest.yml`-tiedostosta, joten repositorion ja julkaisujen pitää olla julkisia.
 - **Kokeiluversio ilman julkaisua:** *Actions → Windows installer → Run workflow*. `.exe` löytyy ajon *Artifacts*-osiosta.
 

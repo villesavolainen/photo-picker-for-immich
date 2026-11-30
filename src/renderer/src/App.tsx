@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { t, type MsgKey } from '../../shared/i18n'
-import type { ConnectionInfo, Settings } from '../../shared/types'
+import type { ConnectionInfo, ReleaseNotes, Settings } from '../../shared/types'
 import { BasketPanel } from './components/BasketPanel'
 import { Login, SettingsDialog } from './components/Connection'
 import { Preview } from './components/Preview'
 import { Logo } from './components/Logo'
 import { UpdateBar } from './components/Update'
+import { WhatsNewReminder, WhatsNewView } from './components/WhatsNew'
 import { appVersion } from './util'
 import { AppProvider, useApp } from './context'
 import { AlbumsView } from './views/AlbumsView'
@@ -13,9 +14,9 @@ import { PeopleView } from './views/PeopleView'
 import { PlacesView } from './views/PlacesView'
 import { TimelineView } from './views/TimelineView'
 
-type ViewName = 'timeline' | 'albums' | 'people' | 'places'
+type ViewName = 'timeline' | 'albums' | 'people' | 'places' | 'notes'
 
-const NAV: { id: ViewName; label: MsgKey }[] = [
+const NAV: { id: Exclude<ViewName, 'notes'>; label: MsgKey }[] = [
   { id: 'timeline', label: 'nav.timeline' },
   { id: 'albums', label: 'nav.albums' },
   { id: 'people', label: 'nav.people' },
@@ -39,6 +40,7 @@ function Shell(): React.JSX.Element {
   const [view, setView] = useState<ViewName>('timeline')
   const [showSettings, setShowSettings] = useState(false)
   const [thumbSize, setThumbSize] = useState(180)
+  const [notes, setNotes] = useState<ReleaseNotes | null>(null)
   // Incremented when the connection changes, so the views reload.
   const [epoch, setEpoch] = useState(0)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -62,6 +64,7 @@ function Shell(): React.JSX.Element {
   }
 
   useEffect(() => {
+    window.api.releaseNotes().then(setNotes)
     window.api.getSettings().then((s) => {
       setSettings(s)
       setThumbSize(s.thumbSize)
@@ -73,6 +76,18 @@ function Shell(): React.JSX.Element {
   useEffect(() => {
     document.documentElement.style.setProperty('--thumb', `${thumbSize}px`)
   }, [thumbSize])
+
+  // Opening the notes (from the reminder, Settings or the version number) also hides the reminder.
+  const showNotes = (): void => {
+    setView('notes')
+    dismissNotes()
+  }
+  const dismissNotes = (): void => {
+    if (notes?.unseen) {
+      setNotes({ ...notes, unseen: false })
+      void window.api.markNotesSeen()
+    }
+  }
 
   const changeThumbSize = (v: number): void => {
     setThumbSize(v)
@@ -122,6 +137,7 @@ function Shell(): React.JSX.Element {
           <Logo size={30} />
           <span>{t('app.name')}</span>
         </div>
+        {notes?.unseen && <WhatsNewReminder version={notes.version} onOpen={showNotes} onDismiss={dismissNotes} />}
         {NAV.map((n) => (
           <button
             key={n.id}
@@ -141,7 +157,9 @@ function Shell(): React.JSX.Element {
           {t('sidebar.settings')}
         </button>
         {info?.userName && <div className="small muted user">{info.userName}</div>}
-        <div className="small muted version">v{appVersion()}</div>
+        <button type="button" className="small muted version link-plain" title={t('update.releaseNotes')} onClick={showNotes}>
+          v{appVersion()}
+        </button>
       </nav>
 
       <div className="center">
@@ -151,6 +169,7 @@ function Shell(): React.JSX.Element {
         {view === 'albums' && <AlbumsView thumbSize={thumbSize} />}
         {view === 'people' && <PeopleView thumbSize={thumbSize} />}
         {view === 'places' && <PlacesView thumbSize={thumbSize} />}
+        {view === 'notes' && <WhatsNewView notes={notes} />}
         </main>
       </div>
 
@@ -170,6 +189,10 @@ function Shell(): React.JSX.Element {
             }
             setShowSettings(false)
             toast(t('toast.settingsSaved'))
+          }}
+          onShowNotes={() => {
+            setShowSettings(false)
+            showNotes()
           }}
           onLogout={async () => {
             const s = await window.api.updateSettings({ apiKey: '' })
