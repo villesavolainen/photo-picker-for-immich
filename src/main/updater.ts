@@ -84,15 +84,16 @@ export function initUpdater(opts: { onChange(s: UpdateState): void; beforeInstal
   updater.on('error', () => undefined)
 
   state = { status: 'idle', lastCheck: getLastUpdateCheck() }
-  setTimeout(maybeAutoCheck, STARTUP_DELAY_MS)
-  setInterval(maybeAutoCheck, POLL_INTERVAL_MS)
+  // Every start checks; while the app stays open, it checks again once a day.
+  setTimeout(() => maybeAutoCheck(true), STARTUP_DELAY_MS)
+  setInterval(() => maybeAutoCheck(false), POLL_INTERVAL_MS)
 }
 
-/** Automatic check, if enabled and a day has passed since the last one. */
-function maybeAutoCheck(): void {
+/** Automatic check, if enabled: at startup always, later when a day has passed since the last one. */
+function maybeAutoCheck(atStartup: boolean): void {
   if (!updater || !getSettings().autoUpdate) return
   if (state.status === 'downloading' || state.status === 'ready' || state.status === 'checking') return
-  if (isCheckDue(getLastUpdateCheck(), Date.now())) void checkForUpdates(false)
+  if (atStartup || isCheckDue(getLastUpdateCheck(), Date.now())) void checkForUpdates(false)
 }
 
 export async function checkForUpdates(manual: boolean): Promise<UpdateState> {
