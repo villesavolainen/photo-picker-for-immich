@@ -1,0 +1,33 @@
+# Keep appId unchanged (it dates from the app's first name, Immich Desktop): the installer uses it
+# to upgrade an existing installation instead of installing a second copy.
+appId: fi.savolainen.immich-desktop
+productName: Photo Picker for Immich
+directories:
+  buildResources: build
+  output: dist
+files:
+  - out/**/*
+  - package.json
+win:
+  icon: resources/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: Photo-Picker-for-Immich-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+# Updates: the app looks for new versions in this repository's GitHub releases. The build writes
+# latest.yml and a .blockmap to dist/, and the release workflow attaches them to the release with
+# the installer. electron-builder itself never publishes (--publish never).
+publish:
+  provider: github
+  owner: villesavolainen
+  repo: photo-picker-for-immich
+  releaseType: release
+mac:
+  target: dmg
+  icon: resources/icon.png
+  category: public.app-category.photography

@@ -1,0 +1,109 @@
+# Photo Picker for Immich
+
+*[In English](README.md)*
+
+Työpöytäsovellus, jolla poimitaan kuvia omasta [Immich](https://immich.app)-kirjastosta ja raahataan **alkuperäiset tiedostot** suoraan toiseen työpöytäohjelmaan, esimerkiksi kuvakirjaohjelmaan, valokuvatilausohjelmaan tai taitto-ohjelmaan.
+
+## Mihin ongelmaan sovellus on tehty
+
+Monet työpöytäohjelmat, erityisesti kuvakirja- ja valokuvatilausohjelmat, ottavat kuvat vastaan vain paikallisina tiedostoina: ne raahataan Resurssienhallinnasta tai valitaan kansiosta. Kun kuvat ovat Immich-palvelimella, niiden vieminen tällaiseen ohjelmaan on työlästä:
+
+1. Kuvat etsitään Immichistä selaimessa.
+2. Ne ladataan yksi kerrallaan tai zip-pakettina, joka pitää purkaa.
+3. Ladatut tiedostot etsitään uudelleen Resurssienhallinnasta.
+4. Vasta sitten ne raahataan ohjelmaan.
+
+Kuvan raahaaminen suoraan Immichin verkkosivulta ei auta, koska mukana tulee pienennetty esikatselukuva tai pelkkä linkki, ei alkuperäinen tiedosto.
+
+Photo Picker poistaa välivaiheet. Kirjastoa selataan samaan tapaan kuin Immichissä, kuvat kerätään **kuvakoriin**, ja sovellus lataa alkuperäiset tiedostot taustalla. Korista ne raahataan toiseen ohjelmaan oikeina tiedostoina, aivan kuin Resurssienhallinnasta.
+
+## Ominaisuudet
+
+- **Näkymät:** aikajana (kuukaudet ladataan vieritettäessä, vuoteen voi hypätä suoraan), albumit (omat ja jaetut), nimetyt ihmiset sekä paikat kaupungeittain.
+- **Valinta:** klikkaus, Ctrl+klikkaus, Shift+klikkaus, *Valitse päivä*, *Valitse kuukausi*, Ctrl+A ja Esc. Koko albumin tai henkilön kuvat voi lisätä koriin yhdellä napilla.
+- **Kuvakori:** lataa alkuperäiset kolme kerrallaan, näyttää edistymisen ja säilyy uudelleenkäynnistyksen yli. Kuvia voi myös raahata galleriasta koriin. Korin voi järjestää lisäysjärjestykseen tai kuvausajan mukaan, vanhin tai uusin ensin, ja kuvat raahataan ulos näkyvässä järjestyksessä.
+- **Raahaus ulos:** yksittäisen kuvan, valitut tai kaikki valmiit voi raahata toiseen ohjelmaan. Vielä latautuvat jätetään pois, ja siitä kerrotaan. Raahatut kuvat himmennetään ja merkitään *Käytetty*-merkinnällä.
+- **Pienoiskori:** **Ctrl+M** tai *Pienoiskori*-nappi pienentää sovelluksen kapeaksi palkiksi näytön oikeaan reunaan, ja palkki pysyy aina muiden ikkunoiden päällä. Kohdeohjelma voi olla koko näytön kokoisena palkin alla, ja kuvat raahataan palkista suoraan siihen. Palkkia voi siirtää ja leventää, ja sijainti muistetaan. Käytetyt kuvat voi piilottaa. Koko näkymään palataan yläreunan *Koko näkymä* -napista, Ctrl+M:llä, tuplaklikkaamalla missä tahansa palkissa tai tehtäväpalkista.
+- **Esikatselu:** kaksoisklikkaus avaa kuvan, ja nuolinäppäimillä selataan.
+- **Automaattiset päivitykset:** sovellus tarkistaa uuden version kerran päivässä (tarkistuksen voi kytkeä pois) tai kun asetuksista valitaan *Tarkista nyt*. Kun uusi versio löytyy, yläreunaan tulee palkki, jossa on *Päivitä nyt* -nappi. Latauksen jälkeen *Käynnistä uudelleen ja päivitä* asentaa sen. Ladattu päivitys asennetaan myös, kun sovellus suljetaan.
+- **Kielet:** suomi ja englanti. Sovellus käyttää käyttöjärjestelmän kieltä, ja jos sitä ei tueta, englantia. Kielen voi vaihtaa asetuksista.
+- **Turvallisuus:** API-avain salataan käyttöjärjestelmän omalla salauksella, eikä se poistu sovelluksen pääprosessista. Pikkukuvat välimuistitetaan levylle (oletus 2 Gt).
+
+Sovellus vain lukee Immichiä: se ei lataa palvelimelle, muokkaa eikä poista mitään. Videot jätetään pois.
+
+## Käyttöönotto
+
+1. Lataa uusin `Photo-Picker-for-Immich-Setup-*.exe` [Releases-sivulta](../../releases) ja aja se.
+   Asennusohjelmaa ei ole allekirjoitettu. Jos Windows näyttää varoituksen "Windows suojasi tietokonettasi", valitse **Lisätietoja → Suorita silti**.
+2. Luo käyttäjän API-avain Immichissä (ohje alla).
+3. Käynnistä sovellus ja anna Immich-palvelimen osoite ja API-avain.
+
+Alkuperäiset kuvat ladataan oletuksena kansioon `Kuvat\Photo Picker`. Kansion voi vaihtaa asetuksista.
+
+### API-avain
+
+Luo käyttäjän API-avain Immichissä: oma profiili → **Tilin asetukset → API-avaimet**. Lukuoikeudet riittävät:
+
+- kuvat: `asset.read`, `asset.view`, `asset.download`
+- albumit: `album.read`
+- henkilöt: `person.read`
+- käyttäjä: `user.read` (näyttää nimen sovelluksessa; ei pakollinen)
+
+Tarkat oikeuksien nimet näkyvät Immichin avainnäkymässä. Sovellus on tehty Immich 3.x:lle ja testattu 3.4.2:n rajapintaa vasten.
+
+## Tunnetut rajoitukset
+
+- Tuettu alusta on Windows. macOS-versio on määritelty, mutta sitä ei ole testattu.
+- Se, hyväksyykö kohdeohjelma HEIC-kuvat, riippuu ohjelmasta.
+- Sovellus ei saa tietoa siitä, pudotettiinko kuva vai peruttiinko raahaus, joten kuva merkitään käytetyksi heti raahauksen alkaessa. Merkinnän saa pois klikkaamalla sitä tai napilla *Nollaa merkinnät*.
+- Osa ohjelmista vain viittaa tiedostoihin eikä kopioi niitä. Säilytä korin kansio, kunnes projekti on valmis.
+
+## Kehitys
+
+Vaatii Node.js 22:n.
+
+```bash
+npm install
+npm run dev          # käynnistää sovelluksen kehitystilassa
+npm test             # testit mock-palvelinta vasten
+npm run typecheck
+npm run dist:win     # Windows-asennusohjelma kansioon dist/
+```
+
+Käyttöliittymää voi kokeilla ilman oikeaa palvelinta mock-palvelimella: `node --experimental-strip-types test/mock-server.ts` (osoite `http://127.0.0.1:2283`, avain `test-key`).
+
+Arkkitehtuuri ja käytännöt: [AGENTS.md](AGENTS.md).
+
+## Julkaisut
+
+GitHub Actions rakentaa Windows-asennusohjelman (`.github/workflows/release.yml`):
+
+- **Julkaisu:** pushaa uusi tagi muodossa `vX.Y.Z`, esimerkiksi `git tag v1.1.0 && git push origin v1.1.0`. Työnkulku ottaa sovelluksen version tagista, rakentaa asennusohjelman ja julkaisee sen automaattisesti. Julkaisutiedotteeseen tulee GitHubin muodostama muutoslista edellisestä tagista. Tähän menee noin 10 minuuttia. `package.json`ia ei tarvitse päivittää etukäteen.
+- Tagi, jossa on pääte, esimerkiksi `v1.1.0-beta.1`, julkaistaan esiversiona (pre-release). Asennetut sovellukset eivät päivity esiversioihin.
+- Julkaisun voi tehdä myös GitHubissa (*Releases → Draft a new release*) uudella tagilla, jolloin asennusohjelma ja päivitystiedostot liitetään siihen.
+- Asennetut sovellukset löytävät uuden version julkaisun `latest.yml`-tiedostosta, joten repositorion ja julkaisujen pitää olla julkisia.
+- **Kokeiluversio ilman julkaisua:** *Actions → Windows installer → Run workflow*. `.exe` löytyy ajon *Artifacts*-osiosta.
+
+## Rakenne
+
+| Polku | Sisältö |
+| --- | --- |
+| `src/main/immich.ts` | Immich-rajapinnan asiakas (ei riipu Electronista) |
+| `src/main/basket.ts` | Kuvakori ja alkuperäisten latausjono |
+| `src/main/thumbs.ts` | `immich://`-protokolla pikkukuville ja välimuisti |
+| `src/main/settings.ts` | Asetukset ja salattu API-avain |
+| `src/main/mini.ts` | Pienoiskori-ikkuna ja Ctrl+M |
+| `src/main/updater.ts` | Sovelluspäivitykset GitHub-julkaisuista (`electron-updater`) |
+| `src/main/index.ts` | Pääikkuna, IPC ja raahaus ulos (`webContents.startDrag`) |
+| `src/shared/i18n.ts` | Käännökset (englanti, suomi) |
+| `src/preload/` | Käyttöliittymälle tarjottu `window.api` |
+| `src/renderer/` | React-käyttöliittymä |
+| `test/` | Testit ja mock-palvelin |
+
+## Päivitys varhaisista testiversioista
+
+Varhaiset testiversiot olivat nimeltään *Immich Desktop*. Photo Picker for Immichin asennus päivittää ne, ja asetukset, API-avain ja kori siirtyvät automaattisesti ensimmäisellä käynnistyksellä.
+
+## Lisenssi
+
+[PolyForm Noncommercial License 1.0.0](LICENSE.md). Sovellusta saa käyttää, muokata ja jakaa mihin tahansa ei-kaupalliseen tarkoitukseen, kuten henkilökohtaiseen käyttöön, harrastuksiin, opetukseen ja yleishyödyllisissä järjestöissä. Kaupallinen käyttö vaatii erillisen luvan tekijältä.

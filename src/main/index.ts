@@ -1,0 +1,263 @@
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell } from 'electron'
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { resolveLang, setLang, t } from '../shared/i18n'
+import type { AppInfo, ConnectionResult, DragResult, SettingsUpdate, TimelineFilter } from '../shared/types'
+import { Basket } from './basket'
+import { ImmichClient, ImmichError } from './immich'
+import { attachMain, bindMiniShortcut, closeMini, isMiniOpen, openMini } from './mini'
+import { getApiKey, getSettings, updateSettings } from './settings'
+import { cachedThumbPath, pruneCache, registerProtocol, registerSchemePrivileges } from './thumbs'
+import { checkForUpdates, downloadUpdate, getUpdateState, initUpdater, installUpdate } from './updater'
+
+registerSchemePrivileges()
+
+let win: BrowserWindow | null = null
+let client: ImmichClient | null = null
+let basket: Basket | null = null
+
+/** The app's earlier names, newest first. The name determines the settings folder. */
+const OLD_NAMES = ['Immich Desktop']
+
+/**
+ * Moves settings and the basket over from an old name's folder if the new one has none yet. On
+ * Windows the API key encryption is per user, so the saved key also works in the new folder.
+ */
+function migrateFromOldName(): void {
+  const newDir = app.getPath('userData')
+  if (existsSync(join(newDir, 'settings.json'))) return
+  const oldDir = OLD_NAMES.map((n) => join(app.getPath('appData'), n)).find(
+    (d) => d !== newDir && existsSync(join(d, 'settings.json'))
+  )
+  if (!oldDir) return
+  mkdirSync(newDir, { recursive: true })
+  for (const name of ['settings.json', 'basket.json']) {
+    const from = join(oldDir, name)
+    if (existsSync(from)) {
+      try {
+        copyFileSync(from, join(newDir, name))
+      } catch {
+        /* migration failed: start fresh */
+      }
+    }
+  }
+}
+
+/** Sets the main process language from the setting or the system language. */
+function applyLanguage(): void {
+  const system = app.getPreferredSystemLanguages().at(0) ?? app.getLocale()
+  setLang(resolveLang(getSettings().language, system))
+}
+
+/** Creates the client from the saved settings. Returns null if the address or key is missing. */
+function rebuildClient(): ImmichClient | null {
+  const s = getSettings()
+  const key = getApiKey()
+  client = s.serverUrl && key ? new ImmichClient(s.serverUrl, key) : null
+  return client
+}
+
+function requireClient(): ImmichClient {
+  if (!client) throw new Error(t('err.notConnected'))
+  return client
+}
+
+// Small grey square used as the drag icon when no thumbnail is cached.
+const FALLBACK_ICON =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAL0lEQVR4nO3OIQEAAAgDMGKjCUFdiHEzMb/q2UsqAQEBAQEBAQEBAQEBAQGBdOABU+s8lxZWcUkAAAAASUVORK5CYII='
+
+function createWindow(): void {
+  win = new BrowserWindow({
+    width: 1400,
+    height: 900,
+    minWidth: 900,
+    minHeight: 600,
+    title: t('app.name'),
+    backgroundColor: '#14161a',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      sandbox: true,
+      contextIsolation: true
+    }
+  })
+  // Links open in the default browser, not in an app window.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/i.test(url)) shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  bindMiniShortcut(win.webContents)
+  if (process.env.ELECTRON_RENDERER_URL) win.loadURL(process.env.ELECTRON_RENDERER_URL)
+  else win.loadFile(join(__dirname, '../renderer/index.html'))
+  attachMain(win)
+  win.on('closed', () => {
+    win = null
+  })
+}
+
+/** Sends a message to every window (main window and mini basket). */
+function broadcast(channel: string, payload: unknown): void {
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (!w.isDestroyed()) w.webContents.send(channel, payload)
+  }
+}
+
+function registerIpc(): void {
+  ipcMain.on('app:info', (event) => {
+    const info: AppInfo = {
+      lang: resolveLang(getSettings().language, app.getPreferredSystemLanguages().at(0) ?? app.getLocale()),
+      platform: process.platform,
+      version: app.getVersion()
+    }
+    event.returnValue = info
+  })
+
+  ipcMain.handle('settings:get', () => getSettings())
+
+  ipcMain.handle('settings:update', (_e, update: SettingsUpdate) => {
+    const before = getSettings().language
+    const s = updateSettings(update)
+    if (update.serverUrl !== undefined || update.apiKey !== undefined) {
+      rebuildClient()
+      basket?.pump()
+      void basket?.fillDates()
+    }
+    if (s.language !== before) {
+      // Language changed: reload the windows in the new language.
+      applyLanguage()
+      win?.setTitle(t('app.name'))
+      setImmediate(() => {
+        for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.reload()
+      })
+    }
+    return s
+  })
+
+  // Tests the connection before the settings are saved.
+  ipcMain.handle('connection:test', async (_e, serverUrl: string, apiKey: string) => {
+    const key = apiKey || getApiKey() || ''
+    return new ImmichClient(serverUrl, key).connect()
+  })
+
+  ipcMain.handle('connection:info', async (): Promise<ConnectionResult> => {
+    try {
+      return { ok: true, info: await requireClient().connect() }
+    } catch (e) {
+      return { ok: false, status: e instanceof ImmichError ? e.status : 0, message: (e as Error).message }
+    }
+  })
+
+  ipcMain.handle('settings:chooseFolder', async () => {
+    if (!win) return null
+    const res = await dialog.showOpenDialog(win, {
+      title: t('dialog.chooseFolder'),
+      defaultPath: getSettings().folder,
+      properties: ['openDirectory', 'createDirectory']
+    })
+    return res.canceled ? null : res.filePaths[0]
+  })
+
+  ipcMain.handle('timeline:buckets', (_e, f: TimelineFilter) => requireClient().timeBuckets(f))
+  ipcMain.handle('timeline:bucket', (_e, b: string, f: TimelineFilter) => requireClient().timeBucket(b, f))
+  ipcMain.handle('timeline:all', async (_e, f: TimelineFilter) => (await requireClient().allTimelineAssets(f)).map((a) => a.id))
+  ipcMain.handle('albums:list', () => requireClient().albums())
+  ipcMain.handle('people:list', () => requireClient().people())
+  ipcMain.handle('places:cities', () => requireClient().cities())
+  ipcMain.handle('places:cityAssets', (_e, city: string) => requireClient().cityAssets(city))
+  ipcMain.handle('asset:details', (_e, id: string) => requireClient().assetDetails(id))
+
+  ipcMain.handle('basket:list', () => basket?.list() ?? [])
+  ipcMain.handle('basket:add', (_e, ids: string[]) => basket?.add(ids) ?? 0)
+  ipcMain.handle('basket:remove', (_e, ids: string[]) => basket?.remove(ids))
+  ipcMain.handle('basket:retry', (_e, ids: string[]) => basket?.retry(ids))
+  ipcMain.handle('basket:clear', async () => {
+    if (!win || !basket) return null
+    const count = basket.list().length
+    if (!count) return { removedItems: 0, deletedFiles: 0 }
+    const choice = await dialog.showMessageBox(win, {
+      type: 'question',
+      title: t('dialog.clear.title'),
+      message: t('dialog.clear.message', { n: count }),
+      detail: t('dialog.clear.detail'),
+      buttons: [t('dialog.clear.keep'), t('dialog.clear.delete'), t('common.cancel')],
+      defaultId: 0,
+      cancelId: 2
+    })
+    if (choice.response === 2) return null
+    return basket.clear(choice.response === 1)
+  })
+  ipcMain.handle('basket:openFolder', () => shell.openPath(getSettings().folder))
+
+  // Drag out: the UI starts the drag, and the main process hands the real files to the OS.
+  ipcMain.on('basket:drag', (event, ids: string[]) => {
+    const result: DragResult = { dragged: 0, skipped: 0 }
+    if (!basket) {
+      event.returnValue = result
+      return
+    }
+    const ready = basket.readyPaths(ids)
+    result.skipped = ready.skipped
+    if (ready.paths.length) {
+      const firstId = ready.ids.find((id) => cachedThumbPath(id))
+      const thumb = firstId ? cachedThumbPath(firstId) : null
+      let icon = thumb ? nativeImage.createFromPath(thumb) : nativeImage.createEmpty()
+      if (icon.isEmpty()) icon = nativeImage.createFromDataURL(FALLBACK_ICON)
+      else icon = icon.resize({ width: 72 })
+      event.sender.startDrag({ file: ready.paths[0], files: ready.paths, icon })
+      result.dragged = ready.paths.length
+      // The outcome of the drag (dropped or cancelled) is not reported, so the photo is
+      // marked as dragged right away. The user can clear the mark.
+      basket.markDragged(ready.ids)
+    }
+    event.returnValue = result
+  })
+  ipcMain.handle('basket:resetDragged', (_e, ids?: string[]) => basket?.resetDragged(ids))
+
+  // Updates
+  ipcMain.handle('update:get', () => getUpdateState())
+  ipcMain.handle('update:check', () => checkForUpdates(true))
+  ipcMain.handle('update:download', () => downloadUpdate())
+  ipcMain.handle('update:install', () => installUpdate())
+
+  // Mini basket
+  ipcMain.handle('mini:open', () => {
+    if (win) openMini(win)
+  })
+  ipcMain.handle('mini:close', () => closeMini())
+  ipcMain.handle('mini:isOpen', () => isMiniOpen())
+}
+
+app.whenReady().then(() => {
+  migrateFromOldName()
+  applyLanguage()
+  rebuildClient()
+  registerProtocol(
+    () => client,
+    () => getSettings().cacheMb
+  )
+  basket = new Basket({
+    dataDir: app.getPath('userData'),
+    getFolder: () => getSettings().folder,
+    getClient: () => client,
+    onChange: (items) => broadcast('basket:changed', items)
+  })
+  registerIpc()
+  createWindow()
+  initUpdater({
+    onChange: (state) => broadcast('update:changed', state),
+    beforeInstall: () => basket?.flush()
+  })
+  basket.pump()
+  void basket.fillDates()
+  pruneCache(getSettings().cacheMb).catch(() => undefined)
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  })
+})
+
+app.on('before-quit', () => basket?.flush())
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})

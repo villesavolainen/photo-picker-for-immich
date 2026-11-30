@@ -1,0 +1,136 @@
+// Settings are stored as JSON in the per-user app data folder.
+// The API key is encrypted with the operating system's own encryption (Electron safeStorage).
+
+import { app, safeStorage } from 'electron'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { LangPref } from '../shared/i18n'
+import type { Settings, SettingsUpdate } from '../shared/types'
+import { normalizeServerUrl } from './immich'
+
+interface StoredSettings {
+  serverUrl: string
+  apiKeyEnc: string | null
+  /** true if the key is stored unencrypted (encryption was not available). */
+  apiKeyPlain: boolean
+  folder: string
+  cacheMb: number
+  thumbSize: number
+  /** Last position and size of the mini basket. */
+  miniBounds: Bounds | null
+  language: LangPref
+  /** Whether to check for updates automatically once a day. */
+  autoUpdate: boolean
+  /** Time of the last update check (ms), or null. */
+  lastUpdateCheck: number | null
+}
+
+export interface Bounds {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+const file = (): string => join(app.getPath('userData'), 'settings.json')
+
+function defaults(): StoredSettings {
+  return {
+    serverUrl: '',
+    apiKeyEnc: null,
+    apiKeyPlain: false,
+    folder: join(app.getPath('pictures'), 'Photo Picker'),
+    cacheMb: 2048,
+    thumbSize: 180,
+    miniBounds: null,
+    language: 'auto',
+    autoUpdate: true,
+    lastUpdateCheck: null
+  }
+}
+
+let current: StoredSettings | null = null
+
+function load(): StoredSettings {
+  if (current) return current
+  let loaded = defaults()
+  try {
+    if (existsSync(file())) loaded = { ...loaded, ...JSON.parse(readFileSync(file(), 'utf8')) }
+  } catch {
+    /* corrupt file: use the defaults */
+  }
+  current = loaded
+  return loaded
+}
+
+function save(): void {
+  mkdirSync(app.getPath('userData'), { recursive: true })
+  writeFileSync(file(), JSON.stringify(load(), null, 2))
+}
+
+export function getSettings(): Settings {
+  const s = load()
+  return {
+    serverUrl: s.serverUrl,
+    hasApiKey: Boolean(s.apiKeyEnc),
+    folder: s.folder,
+    cacheMb: s.cacheMb,
+    thumbSize: s.thumbSize,
+    language: s.language,
+    autoUpdate: s.autoUpdate
+  }
+}
+
+export function getApiKey(): string | null {
+  const s = load()
+  if (!s.apiKeyEnc) return null
+  if (s.apiKeyPlain) return Buffer.from(s.apiKeyEnc, 'base64').toString('utf8')
+  try {
+    return safeStorage.decryptString(Buffer.from(s.apiKeyEnc, 'base64'))
+  } catch {
+    return null
+  }
+}
+
+export function getMiniBounds(): Bounds | null {
+  return load().miniBounds
+}
+
+export function setMiniBounds(bounds: Bounds): void {
+  load().miniBounds = bounds
+  save()
+}
+
+export function getLastUpdateCheck(): number | null {
+  return load().lastUpdateCheck
+}
+
+export function setLastUpdateCheck(time: number): void {
+  load().lastUpdateCheck = time
+  save()
+}
+
+export function updateSettings(update: SettingsUpdate): Settings {
+  const s = load()
+  if (update.serverUrl !== undefined) s.serverUrl = normalizeServerUrl(update.serverUrl)
+  if (update.apiKey !== undefined) {
+    const key = update.apiKey.trim()
+    if (!key) {
+      s.apiKeyEnc = null
+      s.apiKeyPlain = false
+    } else if (safeStorage.isEncryptionAvailable()) {
+      s.apiKeyEnc = safeStorage.encryptString(key).toString('base64')
+      s.apiKeyPlain = false
+    } else {
+      s.apiKeyEnc = Buffer.from(key, 'utf8').toString('base64')
+      s.apiKeyPlain = true
+    }
+  }
+  if (update.folder !== undefined && update.folder.trim()) s.folder = update.folder.trim()
+  if (update.cacheMb !== undefined) s.cacheMb = Math.max(100, Math.round(update.cacheMb))
+  if (update.thumbSize !== undefined) s.thumbSize = Math.min(400, Math.max(100, Math.round(update.thumbSize)))
+  if (update.language !== undefined && ['auto', 'fi', 'en'].includes(update.language)) s.language = update.language
+  if (update.autoUpdate !== undefined) s.autoUpdate = Boolean(update.autoUpdate)
+  save()
+  return getSettings()
+}

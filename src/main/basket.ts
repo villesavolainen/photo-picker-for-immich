@@ -1,0 +1,307 @@
+// Photo basket: keeps track of the selected photos and downloads their original files to a folder.
+// No Electron dependency, so the download logic can be tested with plain Node.
+
+import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { rename, unlink } from 'node:fs/promises'
+import { join, extname, basename } from 'node:path'
+import { Readable, Transform } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+import type { BasketItem, ClearBasketResult } from '../shared/types'
+import type { ImmichClient } from './immich'
+import { t } from '../shared/i18n.ts'
+
+const CONCURRENCY = 3
+
+/** Removes characters that Windows does not allow in file names. */
+export function safeFileName(name: string): string {
+  const cleaned = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').trim()
+  return cleaned || 'photo.jpg'
+}
+
+/** Returns a free path: "IMG_1.jpg", "IMG_1 (2).jpg", ... */
+export function uniquePath(folder: string, name: string, taken: Set<string>): string {
+  const ext = extname(name)
+  const stem = basename(name, ext)
+  let candidate = join(folder, name)
+  for (let n = 2; existsSync(candidate) || taken.has(candidate.toLowerCase()); n++) {
+    candidate = join(folder, `${stem} (${n})${ext}`)
+  }
+  return candidate
+}
+
+export interface BasketOptions {
+  /** Folder where the basket state is stored (basket.json). */
+  dataDir: string
+  getFolder: () => string
+  getClient: () => ImmichClient | null
+  onChange: (items: BasketItem[]) => void
+}
+
+export class Basket {
+  private items: BasketItem[] = []
+  private active = 0
+  private readonly opts: BasketOptions
+  private readonly stateFile: string
+  private saveTimer: NodeJS.Timeout | null = null
+  private notifyTimer: NodeJS.Timeout | null = null
+  private readonly controllers = new Map<string, AbortController>()
+
+  constructor(opts: BasketOptions) {
+    this.opts = opts
+    this.stateFile = join(opts.dataDir, 'basket.json')
+    this.load()
+  }
+
+  private load(): void {
+    try {
+      if (!existsSync(this.stateFile)) return
+      const stored = JSON.parse(readFileSync(this.stateFile, 'utf8')) as BasketItem[]
+      this.items = stored.map((it) => {
+        // Re-queue interrupted downloads and files that have gone missing.
+        if (it.status === 'downloading' || (it.status === 'ready' && (!it.path || !existsSync(it.path)))) {
+          return { ...it, status: 'queued', progress: 0, path: null }
+        }
+        return it
+      })
+    } catch {
+      this.items = []
+    }
+  }
+
+  private persist(): void {
+    if (this.saveTimer) return
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null
+      mkdirSync(this.opts.dataDir, { recursive: true })
+      writeFileSync(this.stateFile, JSON.stringify(this.items))
+    }, 300)
+  }
+
+  /** Notifies the UI of changes; progress updates are batched. */
+  private changed(immediate = false): void {
+    this.persist()
+    if (immediate) {
+      if (this.notifyTimer) clearTimeout(this.notifyTimer)
+      this.notifyTimer = null
+      this.opts.onChange(this.list())
+      return
+    }
+    if (this.notifyTimer) return
+    this.notifyTimer = setTimeout(() => {
+      this.notifyTimer = null
+      this.opts.onChange(this.list())
+    }, 150)
+  }
+
+  list(): BasketItem[] {
+    return this.items.map((i) => ({ ...i }))
+  }
+
+  /** Saves the state immediately (when the app is closing). */
+  flush(): void {
+    if (this.saveTimer) clearTimeout(this.saveTimer)
+    this.saveTimer = null
+    mkdirSync(this.opts.dataDir, { recursive: true })
+    writeFileSync(this.stateFile, JSON.stringify(this.items))
+  }
+
+  add(ids: string[]): number {
+    const existing = new Set(this.items.map((i) => i.id))
+    let added = 0
+    const now = Date.now()
+    for (const id of ids) {
+      if (existing.has(id)) continue
+      existing.add(id)
+      this.items.push({
+        id,
+        addedAt: now + added,
+        status: 'queued',
+        progress: 0,
+        fileName: null,
+        path: null,
+        error: null,
+        draggedAt: null,
+        takenAt: null
+      })
+      added++
+    }
+    if (added) {
+      this.changed(true)
+      this.pump()
+      void this.fillDates()
+    }
+    return added
+  }
+
+  private fillingDates = false
+
+  /**
+   * Fetches the date taken for photos that don't have it yet (newly added ones and baskets saved
+   * by older versions), so the basket can be sorted by date before everything has downloaded.
+   */
+  async fillDates(): Promise<void> {
+    if (this.fillingDates) return
+    this.fillingDates = true
+    try {
+      for (;;) {
+        const client = this.opts.getClient()
+        const next = this.items.find((i) => i.takenAt === undefined || (i.takenAt === null && i.status !== 'error'))
+        if (!client || !next) return
+        try {
+          const d = await client.assetDetails(next.id)
+          next.takenAt = d.localDateTime ?? d.fileCreatedAt ?? ''
+        } catch {
+          // Not retried this time; an empty value sorts last.
+          next.takenAt = ''
+        }
+        this.changed()
+      }
+    } finally {
+      this.fillingDates = false
+    }
+  }
+
+  /** Removes photos from the basket. Downloaded files are not deleted. */
+  remove(ids: string[]): void {
+    const drop = new Set(ids)
+    for (const id of drop) this.controllers.get(id)?.abort()
+    this.items = this.items.filter((i) => !drop.has(i.id))
+    this.changed(true)
+  }
+
+  retry(ids: string[]): void {
+    const set = new Set(ids)
+    for (const it of this.items) {
+      if (set.has(it.id) && it.status === 'error') Object.assign(it, { status: 'queued', progress: 0, error: null })
+    }
+    this.changed(true)
+    this.pump()
+  }
+
+  async clear(deleteFiles: boolean): Promise<ClearBasketResult> {
+    for (const c of this.controllers.values()) c.abort()
+    let deletedFiles = 0
+    if (deleteFiles) {
+      for (const it of this.items) {
+        if (it.path && existsSync(it.path)) {
+          await unlink(it.path).then(
+            () => deletedFiles++,
+            () => undefined
+          )
+        }
+      }
+    }
+    const removedItems = this.items.length
+    this.items = []
+    this.changed(true)
+    return { removedItems, deletedFiles }
+  }
+
+  /**
+   * Paths of the ready photos among the given ids, in the given order. The UI passes the ids in
+   * the order the basket is displayed, so the target app receives them in that order.
+   */
+  readyPaths(ids: string[]): { ids: string[]; paths: string[]; skipped: number } {
+    const byId = new Map(this.items.map((i) => [i.id, i]))
+    const readyIds: string[] = []
+    const paths: string[] = []
+    let skipped = 0
+    for (const id of new Set(ids)) {
+      const it = byId.get(id)
+      if (!it) continue
+      if (it.status === 'ready' && it.path && existsSync(it.path)) {
+        readyIds.push(it.id)
+        paths.push(it.path)
+      } else skipped++
+    }
+    return { ids: readyIds, paths, skipped }
+  }
+
+  /** Marks photos as dragged, so the user can see which ones are already in the other app. */
+  markDragged(ids: string[]): void {
+    const set = new Set(ids)
+    const now = Date.now()
+    for (const it of this.items) if (set.has(it.id)) it.draggedAt = now
+    this.changed(true)
+  }
+
+  /** Clears the dragged marks (from all photos or the given ones). */
+  resetDragged(ids?: string[]): void {
+    const set = ids ? new Set(ids) : null
+    for (const it of this.items) if (!set || set.has(it.id)) it.draggedAt = null
+    this.changed(true)
+  }
+
+  /** Starts queued downloads, at most CONCURRENCY at a time. */
+  pump(): void {
+    if (!this.opts.getClient()) return
+    while (this.active < CONCURRENCY) {
+      const next = this.items.find((i) => i.status === 'queued')
+      if (!next) return
+      next.status = 'downloading'
+      next.progress = 0
+      this.active++
+      this.download(next)
+        .catch((e: Error) => {
+          if (e.name === 'AbortError') return
+          next.status = 'error'
+          next.error = e.message
+        })
+        .finally(() => {
+          this.active--
+          this.controllers.delete(next.id)
+          this.changed(true)
+          this.pump()
+        })
+    }
+  }
+
+  private async download(item: BasketItem): Promise<void> {
+    const client = this.opts.getClient()
+    if (!client) throw new Error(t('err.noConnection'))
+    const controller = new AbortController()
+    this.controllers.set(item.id, controller)
+
+    const folder = this.opts.getFolder()
+    mkdirSync(folder, { recursive: true })
+
+    const details = await client.assetDetails(item.id)
+    if (!item.takenAt) item.takenAt = details.localDateTime ?? details.fileCreatedAt ?? ''
+    const taken = new Set(
+      this.items.filter((i) => i !== item && i.path).map((i) => (i.path as string).toLowerCase())
+    )
+    const target = uniquePath(folder, safeFileName(details.originalFileName), taken)
+    item.fileName = basename(target)
+    item.path = target
+    this.changed()
+
+    const res = await client.raw(`/assets/${encodeURIComponent(item.id)}/original`, undefined, controller.signal)
+    if (!res.body) throw new Error(t('err.emptyResponse'))
+    const total = Number(res.headers.get('content-length') ?? 0)
+    let received = 0
+    const progress = new Transform({
+      transform: (chunk: Buffer, _enc, cb) => {
+        received += chunk.length
+        if (total) {
+          item.progress = Math.min(1, received / total)
+          this.changed()
+        }
+        cb(null, chunk)
+      }
+    })
+    const part = `${target}.part`
+    try {
+      await pipeline(Readable.fromWeb(res.body as never), progress, createWriteStream(part), { signal: controller.signal })
+      await rename(part, target)
+    } catch (e) {
+      await unlink(part).catch(() => undefined)
+      item.path = null
+      throw e
+    }
+    // The photo may have been removed from the basket during the download.
+    if (!this.items.includes(item)) return
+    item.status = 'ready'
+    item.progress = 1
+    item.error = null
+  }
+}
