@@ -1,0 +1,48 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;user-select:none} body{margin:0;font-family:Inter,sans-serif;background:#e9e4dc;color:#3a332c;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{height:52px;background:#fbf9f6;border-bottom:1px solid #d8d0c4;display:flex;align-items:center;padding:0 22px;gap:14px}
+header b{font-size:17px} header span{color:#8a7f72;font-size:13px}
+.main{flex:1;display:flex;min-height:0}
+aside{width:210px;background:#f4f0ea;border-right:1px solid #d8d0c4;padding:16px;color:#8a7f72;font-size:13px}
+aside .pg{height:70px;border-radius:4px;background:#fff;border:1px solid #d8d0c4;margin:10px 0 4px}
+aside .pg.on{outline:2px solid #c9773b}
+.stage{flex:1;display:flex;align-items:center;justify-content:center;padding:30px 230px 30px 30px}
+.spread{display:flex;box-shadow:0 18px 40px rgba(60,40,20,.25);transition:outline .15s}
+.spread.over{outline:4px dashed #c9773b;outline-offset:8px}
+.page{width:470px;height:600px;background:#fffdf9;padding:34px;display:grid;gap:16px}
+.page.l{grid-template-rows:2fr 1fr;grid-template-columns:1fr 1fr;border-right:1px solid #eee5d8}
+.page.l .s0{grid-column:1/3}
+.page.r{grid-template-rows:1fr 1fr;grid-template-columns:1fr 1fr}
+.slot{background:#f0ebe3;border:2px dashed #d5cabb;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#b3a796;font-size:12px;background-size:cover;background-position:center;transition:all .3s}
+.slot.full{border:0;animation:pop .35s ease-out}
+@keyframes pop{from{transform:scale(.9);opacity:.3}to{transform:none;opacity:1}}
+.hint{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);color:#8a7f72;font-size:13px}
+</style></head><body>
+<header><b>My Photobook</b><span>Photobook editor (example app for this demo)</span></header>
+<div class="main"><aside>Pages<div class="pg"></div>Cover<div class="pg on"></div>Pages 1–2<div class="pg"></div>Pages 3–4</aside>
+<div class="stage"><div class="spread" id="spread">
+<div class="page l"><div class="slot s0">Drop a photo</div><div class="slot">Drop a photo</div><div class="slot">Drop a photo</div></div>
+<div class="page r"><div class="slot">Drop a photo</div><div class="slot">Drop a photo</div><div class="slot">Drop a photo</div><div class="slot">Drop a photo</div></div>
+</div></div></div>
+<script>
+const { webUtils } = require('electron')
+const sp = document.getElementById('spread')
+const slots = [...document.querySelectorAll('.slot')]
+let dragging = 0
+document.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; sp.classList.add('over') })
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) sp.classList.remove('over') })
+document.addEventListener('drop', (e) => {
+  e.preventDefault(); sp.classList.remove('over')
+  const files = [...e.dataTransfer.files]
+  // A single photo goes to the slot under the pointer if it is empty, otherwise to the next empty slot.
+  const under = document.elementFromPoint(e.clientX, e.clientY)
+  files.forEach((f, i) => {
+    let slot = i === 0 && under && under.classList.contains('slot') && !under.classList.contains('full') ? under : slots.find((s) => !s.classList.contains('full'))
+    if (!slot) return
+    const p = webUtils.getPathForFile(f)
+    slot.classList.add('full'); slot.textContent = ''
+    slot.style.backgroundImage = `url("file://${encodeURI(p)}")`
+  })
+  console.log('DROPPED', files.length)
+})
+</script></body></html>
