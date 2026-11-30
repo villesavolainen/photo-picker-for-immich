@@ -50,6 +50,58 @@ export function png(w: number, h: number, rgb: [number, number, number]): Buffer
   ])
 }
 
+/**
+ * A structurally valid JPEG of the given size (markers and segment lengths are right; the image
+ * data is filler). Enough for finding and measuring JPEGs, not for decoding.
+ */
+export function fakeJpeg(width: number, height: number, sof = 0xc0, dataBytes = 2000): Buffer {
+  const seg = (marker: number, body: Buffer): Buffer => {
+    const head = Buffer.alloc(4)
+    head.writeUInt16BE(0xff00 | marker, 0)
+    head.writeUInt16BE(body.length + 2, 2)
+    return Buffer.concat([head, body])
+  }
+  const sofBody = Buffer.alloc(15)
+  sofBody[0] = 8
+  sofBody.writeUInt16BE(height, 1)
+  sofBody.writeUInt16BE(width, 3)
+  sofBody[5] = 3
+  // Entropy data with stuffed FF 00 bytes and a restart marker, as in real files.
+  const data = Buffer.alloc(dataBytes, 0x5a)
+  for (let i = 100; i + 1 < dataBytes; i += 300) {
+    data[i] = 0xff
+    data[i + 1] = i % 600 === 100 ? 0x00 : 0xd3
+  }
+  return Buffer.concat([
+    Buffer.from([0xff, 0xd8]),
+    seg(0xe0, Buffer.from('JFIF\0\x01\x01\0\0\x01\0\x01\0\0', 'latin1')),
+    seg(0xdb, Buffer.alloc(65, 1)),
+    seg(sof, sofBody),
+    seg(0xc4, Buffer.alloc(28, 1)),
+    seg(0xda, Buffer.from([3, 1, 0, 2, 0x11, 3, 0x11, 0, 0x3f, 0])),
+    data,
+    Buffer.from([0xff, 0xd9])
+  ])
+}
+
+/**
+ * A fake NEF: TIFF header, a small thumbnail JPEG, lossless "sensor data" and a full-size
+ * 3000×2000 preview JPEG, like real RAW files.
+ */
+export function fakeNef(): Buffer {
+  const tiff = Buffer.from('II*\0\x08\0\0\0', 'latin1')
+  return Buffer.concat([
+    tiff,
+    Buffer.alloc(500, 0),
+    fakeJpeg(160, 120),
+    Buffer.alloc(300, 7),
+    fakeJpeg(3008, 2000, 0xc3, 20000),
+    Buffer.from([0xff, 0xd8, 0xff, 0x12, 0x34]),
+    fakeJpeg(3000, 2000, 0xc0, 8000),
+    Buffer.alloc(200, 0)
+  ])
+}
+
 export interface MockAsset {
   id: string
   fileCreatedAt: string
@@ -61,6 +113,12 @@ export interface MockAsset {
   albums: string[]
   people: string[]
   color: [number, number, number]
+  /**
+   * Camera RAW photo: 'preview' = Immich has no full-size image (fullsize falls back to the
+   * 1440 px preview), 'fullsize' = Immich serves a full-size JPEG.
+   */
+  raw?: 'preview' | 'fullsize'
+  orientation?: string
 }
 
 const id = (prefix: number, n: number): string => `0000000${prefix}-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -102,6 +160,9 @@ function makeAssets(): MockAsset[] {
   }
   // Two photos with the same name, to test name collisions.
   out[1].name = out[0].name
+  // Two camera RAW photos (NEF).
+  Object.assign(out[9], { name: 'DSC_0010.NEF', raw: 'preview', orientation: '6' })
+  Object.assign(out[10], { name: 'DSC_0011.NEF', raw: 'fullsize' })
   return out
 }
 
@@ -215,8 +276,25 @@ export function startMockServer(port = 0): Promise<{ server: Server; url: string
           originalFileName: a.name,
           fileCreatedAt: a.fileCreatedAt,
           localDateTime: a.fileCreatedAt,
-          exifInfo: { city: a.city, country: a.country, exifImageWidth: 3000, exifImageHeight: 2000 }
+          originalMimeType: a.raw ? 'image/x-nikon-nef' : a.name.endsWith('HEIC') ? 'image/heic' : 'image/jpeg',
+          exifInfo: {
+            city: a.city,
+            country: a.country,
+            exifImageWidth: 3000,
+            exifImageHeight: 2000,
+            orientation: a.orientation ?? null
+          }
         })
+      }
+      if (a.raw && what === 'original') {
+        const body = fakeNef()
+        res.writeHead(200, { 'Content-Type': 'image/x-nikon-nef', 'Content-Length': body.length })
+        return res.end(body)
+      }
+      if (a.raw && what === 'thumbnail' && url.searchParams.get('size') === 'fullsize') {
+        const body = a.raw === 'fullsize' ? fakeJpeg(3000, 2000) : fakeJpeg(1440, 960)
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': body.length })
+        return res.end(body)
       }
       const size = what === 'original' ? 900 : url.searchParams.get('size') === 'preview' ? 720 : 240
       const body = png(size, Math.round(size / 1.5), a.color)

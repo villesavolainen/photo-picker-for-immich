@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { t } from '../../shared/i18n'
 import { sortBasket, type BasketItem } from '../../shared/types'
 import { SortSelect, useBasketSort } from './basketSort'
+import { FormatBadge, RawPrompt, useConversionNotice } from './components/RawPrompt'
 import { miniShortcutLabel, thumbUrl } from './util'
 
 /**
@@ -22,9 +23,11 @@ export function MiniBasket(): React.JSX.Element {
 
   useEffect(() => {
     if (!notice) return
-    const timer = setTimeout(() => setNotice(null), 3500)
+    const timer = setTimeout(() => setNotice(null), 6000)
     return () => clearTimeout(timer)
   }, [notice])
+
+  useConversionNotice(items, setNotice)
 
   const ordered = useMemo(() => sortBasket(items, sort), [items, sort])
   const used = ordered.filter((i) => i.draggedAt).length
@@ -72,6 +75,8 @@ export function MiniBasket(): React.JSX.Element {
       </header>
 
       {ordered.length > 1 && <SortSelect value={sort} onChange={setSort} className="mini-sort" />}
+
+      <RawPrompt items={ordered} compact />
 
       {unusedReady.length > 1 && (
         <div
@@ -132,6 +137,7 @@ function MiniTile({ item, onDragStart }: { item: BasketItem; onDragStart(e: Reac
       )}
       {item.status === 'queued' && <span className="btile-state">{t('tile.queued')}</span>}
       {item.status === 'error' && <span className="btile-state err">{t('tile.error')}</span>}
+      <FormatBadge item={item} className="mtile-format" />
       {item.draggedAt && (
         <button
           type="button"

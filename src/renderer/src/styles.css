@@ -1329,3 +1329,84 @@ select:focus {
   width: auto;
   accent-color: var(--accent);
 }
+
+/* RAW photos: question in the basket and format badges */
+.raw-prompt {
+  margin: 0 16px 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  font-size: 13px;
+}
+
+.raw-prompt p {
+  margin: 4px 0 10px;
+  line-height: 1.4;
+}
+
+.raw-prompt-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.raw-prompt .check-row {
+  font-size: 12px;
+}
+
+.raw-prompt .raw-prompt-hint {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.raw-prompt.is-compact {
+  margin: 0 8px 8px;
+  padding: 8px;
+  font-size: 12px;
+}
+
+.raw-prompt.is-compact .raw-prompt-actions {
+  flex-direction: column;
+}
+
+.raw-prompt.is-compact .btn {
+  width: 100%;
+  padding: 6px;
+}
+
+.tile-format {
+  color: var(--text);
+}
+
+.tile-format.is-ask,
+.mtile-format.is-ask {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.mtile-format {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.field-hint {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+}
+
+.raw-prompt .check-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}

@@ -26,6 +26,7 @@ Photo Picker poistaa välivaiheet. Kirjastoa selataan samaan tapaan kuin Immichi
 - **Kuvakori:** lataa alkuperäiset kolme kerrallaan, näyttää edistymisen ja säilyy uudelleenkäynnistyksen yli. Kuvia voi myös raahata galleriasta koriin. Korin voi järjestää lisäysjärjestykseen tai kuvausajan mukaan, vanhin tai uusin ensin, ja kuvat raahataan ulos näkyvässä järjestyksessä.
 - **Raahaus ulos:** yksittäisen kuvan, valitut tai kaikki valmiit voi raahata toiseen ohjelmaan. Vielä latautuvat jätetään pois, ja siitä kerrotaan. Raahatut kuvat himmennetään ja merkitään *Käytetty*-merkinnällä.
 - **Pienoiskori:** **Ctrl+M** tai *Pienoiskori*-nappi pienentää sovelluksen kapeaksi palkiksi näytön oikeaan reunaan, ja palkki pysyy aina muiden ikkunoiden päällä. Kohdeohjelma voi olla koko näytön kokoisena palkin alla, ja kuvat raahataan palkista suoraan siihen. Palkkia voi siirtää ja leventää, ja sijainti muistetaan. Käytetyt kuvat voi piilottaa. Koko näkymään palataan yläreunan *Koko näkymä* -napista, Ctrl+M:llä, tuplaklikkaamalla missä tahansa palkissa tai tehtäväpalkista.
+- **RAW-kuvat:** kameran RAW-tiedostot (NEF, CR2, CR3, ARW, DNG, RAF, ORF, RW2 ja muut) tunnistetaan korissa. Useimmat muut ohjelmat eivät avaa niitä, joten sovellus voi muuntaa ne JPG:ksi. Asetus *RAW-kuvat: muunnetaanko JPG:ksi?* on *Kysy* (oletus), *Kyllä* tai *Ei*. *Kysy*-asetuksella koriin tulee kysymys, kun RAW-kuvia lisätään ensimmäisen kerran, ja *Muista valinta* tallentaa vastauksen asetukseksi. Muunnetut kuvat merkitään *NEF → JPG*, ja muunnoksesta kerrotaan lyhyellä ilmoituksella. JPG on Immichin täysikokoinen kuva, jos palvelin on luonut sellaisen, ja muuten kameran RAW-tiedostoon tallentama täysikokoinen JPEG. Kuvan suunta ja kuvausaika säilyvät.
 - **Esikatselu:** kaksoisklikkaus avaa kuvan, ja nuolinäppäimillä selataan.
 - **Automaattiset päivitykset:** sovellus tarkistaa uuden version aina käynnistyessään ja kerran päivässä, jos se on pitkään auki (tarkistuksen voi kytkeä pois) tai kun asetuksista valitaan *Tarkista nyt*. Kun uusi versio löytyy, yläreunaan tulee palkki, jossa on *Päivitä nyt* -nappi. Latauksen jälkeen *Käynnistä uudelleen ja päivitä* asentaa sen. Ladattu päivitys asennetaan myös, kun sovellus suljetaan.
 - **Mitä uutta:** päivityksen jälkeen sivupalkkiin tulee pieni muistutus, josta pääsee julkaisutietoihin. Mitään ei avaudu itsestään. Kaikkien versioiden julkaisutiedot löytyvät aina kohdasta *Asetukset → Päivitykset → Julkaisutiedot* tai klikkaamalla versionumeroa sivupalkin alareunassa. Julkaisutiedot ovat englanniksi.
@@ -99,6 +100,7 @@ GitHub Actions rakentaa Windows-asennusohjelman (`.github/workflows/release.yml`
 | `src/main/settings.ts` | Asetukset ja salattu API-avain |
 | `src/main/mini.ts` | Pienoiskori-ikkuna ja Ctrl+M |
 | `src/main/updater.ts` | Sovelluspäivitykset GitHub-julkaisuista (`electron-updater`) |
+| `src/main/raw.ts` | RAW-kuvien tunnistus ja muunnos JPG:ksi |
 | `src/main/index.ts` | Pääikkuna, IPC ja raahaus ulos (`webContents.startDrag`) |
 | `src/shared/i18n.ts` | Käännökset (englanti, suomi) |
 | `src/preload/` | Käyttöliittymälle tarjottu `window.api` |

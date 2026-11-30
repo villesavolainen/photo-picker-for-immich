@@ -26,6 +26,7 @@ const api: ImmichApi = {
   basketOpenFolder: () => ipcRenderer.invoke('basket:openFolder'),
   startDrag: (ids) => ipcRenderer.sendSync('basket:drag', ids),
   basketResetDragged: (ids) => ipcRenderer.invoke('basket:resetDragged', ids),
+  basketChooseRaw: (convert, remember) => ipcRenderer.invoke('basket:chooseRaw', convert, remember),
   onBasketChanged: (cb) => {
     const listener = (_e: unknown, items: Parameters<typeof cb>[0]): void => cb(items)
     ipcRenderer.on('basket:changed', listener)

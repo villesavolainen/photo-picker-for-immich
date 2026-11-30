@@ -66,6 +66,10 @@ export interface AssetDetails {
   country?: string | null
   width?: number | null
   height?: number | null
+  /** MIME type of the original, e.g. image/x-nikon-nef. */
+  mimeType?: string | null
+  /** EXIF orientation 1–8 of the original, or null. */
+  orientation?: number | null
 }
 
 export interface ConnectionInfo {
@@ -76,7 +80,11 @@ export interface ConnectionInfo {
   versionWarning: string | null
 }
 
-export type BasketStatus = 'queued' | 'downloading' | 'ready' | 'error'
+/** 'choice': a RAW photo waiting for the user to choose whether to convert it to JPG. */
+export type BasketStatus = 'queued' | 'downloading' | 'choice' | 'ready' | 'error'
+
+/** What to do with camera RAW photos: ask, convert to JPG ('yes') or keep the RAW file ('no'). */
+export type RawMode = 'ask' | 'yes' | 'no'
 
 export interface BasketItem {
   id: string
@@ -91,6 +99,12 @@ export interface BasketItem {
   draggedAt?: number | null
   /** Date taken from Immich (local time in ISO format), or null if not known yet. */
   takenAt?: string | null
+  /** RAW format of the original ("NEF"), if it is a camera RAW file. */
+  raw?: string | null
+  /** Decision for a RAW photo: true = convert to JPG, false = keep RAW, undefined = not decided. */
+  convert?: boolean
+  /** true when the file in the basket is a JPG converted from the RAW original. */
+  converted?: boolean
 }
 
 /** State of the app update. */
@@ -132,8 +146,10 @@ export interface Settings {
   thumbSize: number
   /** 'auto' = system language (Finnish, otherwise English). */
   language: LangPref
-  /** Whether to check for updates automatically once a day. */
+  /** Whether to check for updates automatically (at startup and once a day). */
   autoUpdate: boolean
+  /** Camera RAW photos: ask, convert to JPG or keep the RAW file. */
+  rawMode: RawMode
 }
 
 export interface SettingsUpdate {
@@ -144,9 +160,9 @@ export interface SettingsUpdate {
   thumbSize?: number
   language?: LangPref
   autoUpdate?: boolean
+  rawMode?: RawMode
 }
 
-/** Information the UI needs before the first render. */
 /** One section of CHANGELOG.md. */
 export interface Release {
   /** null for unreleased changes (shown only in development). */
@@ -164,6 +180,7 @@ export interface ReleaseNotes {
   releases: Release[]
 }
 
+/** Information the UI needs before the first render. */
 export interface AppInfo {
   lang: Lang
   platform: string

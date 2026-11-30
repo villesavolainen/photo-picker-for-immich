@@ -26,6 +26,7 @@ Photo Picker removes the middle steps. You browse your library the same way as i
 - **Photo basket:** downloads the originals three at a time, shows progress and survives restarts. You can also drag photos from the gallery onto the basket. Sort the basket by the order photos were added or by the date they were taken, oldest or newest first; photos are dragged out in the order shown.
 - **Drag out:** drag a single photo, the selected ones or all ready photos into another app. Photos still downloading are left out, and the app tells you so. Photos you have dragged are dimmed and marked *Used*.
 - **Mini basket:** press **Ctrl+M** or the *Mini basket* button and the app shrinks into a narrow strip at the right edge of the screen that always stays on top. Keep the target app full screen underneath and drag photos from the strip directly onto it. The strip can be moved and resized, and its position is remembered. Used photos can be hidden. Return to the full view with the *Full view* button at the top, Ctrl+M, a double-click anywhere in the strip, or the taskbar.
+- **RAW photos:** camera RAW files (NEF, CR2, CR3, ARW, DNG, RAF, ORF, RW2 and others) are recognised in the basket. Most other apps cannot open them, so the app can convert them to JPG. The setting *RAW photos: convert to JPG?* in Settings is *Ask* (default), *Yes* or *No*. With *Ask*, the basket shows a question the first time RAW photos are added, with *Remember my choice* to save the answer as the setting. Converted photos are marked *NEF → JPG*, and a short message says when photos have been converted. The JPG is Immich's full-size image when the server has generated one, otherwise the full-size JPEG that the camera stores inside the RAW file; the photo's orientation and date taken are kept.
 - **Preview:** double-click a photo; the arrow keys browse.
 - **Automatic updates:** the app checks for a new version every time it starts and once a day while it stays open (you can turn this off) or when you click *Check now* in Settings. When one is found, a bar at the top offers *Update now*; after the download, *Restart and update* installs it. A downloaded update is also installed when you close the app.
 - **What's new:** after an update, a small reminder in the sidebar links to the release notes. Nothing opens by itself. The notes for every version are always available under *Settings → Updates → Release notes*, or by clicking the version number at the bottom of the sidebar.
@@ -99,6 +100,7 @@ GitHub Actions builds the Windows installer (`.github/workflows/release.yml`):
 | `src/main/settings.ts` | Settings and the encrypted API key |
 | `src/main/mini.ts` | Mini basket window and Ctrl+M |
 | `src/main/updater.ts` | App updates from GitHub releases (`electron-updater`) |
+| `src/main/raw.ts` | RAW photo detection and conversion to JPG |
 | `src/main/index.ts` | Main window, IPC and drag out (`webContents.startDrag`) |
 | `src/shared/i18n.ts` | Translations (English, Finnish) |
 | `src/preload/` | `window.api` exposed to the UI |

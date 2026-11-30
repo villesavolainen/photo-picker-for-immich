@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { t } from '../../../shared/i18n'
 import { sortBasket, type BasketItem } from '../../../shared/types'
 import { SortSelect, useBasketSort } from '../basketSort'
+import { FormatBadge, RawPrompt, useConversionNotice } from './RawPrompt'
 import { useApp } from '../context'
 import { miniShortcutLabel, thumbUrl } from '../util'
 import { DRAG_MIME } from './Gallery'
@@ -23,6 +24,7 @@ export function BasketPanel(): React.JSX.Element {
   const [dropActive, setDropActive] = useState(false)
   const anchor = useRef<string | null>(null)
   const [sort, setSort] = useBasketSort()
+  useConversionNotice(basket, toast)
 
   const ordered = useMemo(() => sortBasket(basket, sort), [basket, sort])
   const ready = ordered.filter((i) => i.status === 'ready').length
@@ -131,6 +133,8 @@ export function BasketPanel(): React.JSX.Element {
         </div>
       )}
 
+      <RawPrompt items={ordered} />
+
       {failed.length > 0 && (
         <div className="basket-warn">
           {t('basket.failed', { n: failed.length })}{' '}
@@ -225,6 +229,7 @@ function BasketTile({
       )}
       {item.status === 'queued' && <span className="btile-state">{t('tile.queued')}</span>}
       {item.status === 'error' && <span className="btile-state err">{t('tile.error')}</span>}
+      <FormatBadge item={item} className="btile-state tile-format" />
       {isReady && <span className="btile-ok" aria-label={t('tile.ready')} />}
       {item.draggedAt && <span className="btile-usedmark">{t('tile.used')}</span>}
       <button
