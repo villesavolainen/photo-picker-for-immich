@@ -1,7 +1,11 @@
 // A small fake Immich server for the tests and for trying out the UI.
 // Run it by hand: node --experimental-strip-types test/mock-server.ts  (port 2283, API key "test-key")
+// With MOCK_PHOTOS=<folder of .jpg files>, ordinary photos use those images instead of the
+// striped placeholders (used for the demo video, see docs/demo/).
 
+import { readdirSync, readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 
 export const API_KEY = 'test-key'
@@ -100,6 +104,22 @@ export function fakeNef(): Buffer {
     fakeJpeg(3000, 2000, 0xc0, 8000),
     Buffer.alloc(200, 0)
   ])
+}
+
+let photoCache: Buffer[] | null = null
+
+/** The images from MOCK_PHOTOS, if set. */
+function demoPhotos(): Buffer[] {
+  if (!photoCache) {
+    const dir = process.env.MOCK_PHOTOS
+    photoCache = dir
+      ? readdirSync(dir)
+          .filter((f) => /\.jpe?g$/i.test(f))
+          .sort()
+          .map((f) => readFileSync(join(dir, f)))
+      : []
+  }
+  return photoCache
 }
 
 export interface MockAsset {
@@ -294,6 +314,26 @@ export function startMockServer(port = 0): Promise<{ server: Server; url: string
       if (a.raw && what === 'thumbnail' && url.searchParams.get('size') === 'fullsize') {
         const body = a.raw === 'fullsize' ? fakeJpeg(3000, 2000) : fakeJpeg(1440, 960)
         res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': body.length })
+        return res.end(body)
+      }
+      const photos = demoPhotos()
+      if (photos.length) {
+        const body = photos[assets.indexOf(a) % photos.length]
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': body.length })
+        // MOCK_SLOW=<ms>: originals arrive gradually, so the download progress is visible.
+        const slow = Number(process.env.MOCK_SLOW ?? 0)
+        if (what === 'original' && slow > 0) {
+          const parts = 10
+          const size = Math.ceil(body.length / parts)
+          let i = 0
+          const next = (): void => {
+            if (i >= parts) return void res.end()
+            res.write(body.subarray(i * size, (i + 1) * size))
+            i++
+            setTimeout(next, slow / parts)
+          }
+          return next()
+        }
         return res.end(body)
       }
       const size = what === 'original' ? 900 : url.searchParams.get('size') === 'preview' ? 720 : 240

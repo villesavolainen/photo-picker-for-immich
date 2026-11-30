@@ -25,6 +25,8 @@ Run `npm run typecheck` and `npm test` before every commit. Both must pass.
 
 **Changelog:** every user-facing change (feature, fix, behaviour change, security fix) gets a short entry under `## Unreleased` in `CHANGELOG.md`, in the same commit, under `### Added`, `### Changed`, `### Fixed` or `### Security`. Write for users, in English, without internal details. Never add a version heading by hand: the release workflow does that. Internal-only changes (refactoring, tests, CI) need no entry.
 
+Demo video: `docs/demo/` (`demo.gif` in the READMEs, `demo.mp4`), recorded from the real app with the scripts in `docs/demo/tools/` (see its README). Re-record it when the main flow or the look of the app changes noticeably.
+
 Mock server for manual UI testing: `node --experimental-strip-types test/mock-server.ts` serves a fake Immich 3.x API on `http://127.0.0.1:2283` with API key `test-key`. On a headless Linux machine the built app can be run under `xvfb-run` and screenshotted with `webContents.capturePage()`; there is no window manager there, so minimize/restore and always-on-top cannot be verified.
 
 ## Architecture

@@ -6,6 +6,9 @@
 
 Työpöytäsovellus, jolla poimitaan kuvia omasta [Immich](https://immich.app)-kirjastosta ja raahataan **alkuperäiset tiedostot** suoraan toiseen työpöytäohjelmaan, esimerkiksi kuvakirjaohjelmaan, valokuvatilausohjelmaan tai taitto-ohjelmaan.
 
+<p align="center"><a href="docs/demo/demo.mp4"><img src="docs/demo/demo.gif" width="960" alt="Esittely: Immich-kirjaston selaus, kuvien lisääminen koriin ja raahaus pienoiskorista kuvakirjaohjelmaan"></a></p>
+<p align="center"><sub>50 sekunnin esittely (englanniksi). <a href="docs/demo/demo.mp4">Video täysilaatuisena</a>. Videon kuvakirjaohjelma on esimerkkisovellus.</sub></p>
+
 ## Mihin ongelmaan sovellus on tehty
 
 Monet työpöytäohjelmat, erityisesti kuvakirja- ja valokuvatilausohjelmat, ottavat kuvat vastaan vain paikallisina tiedostoina: ne raahataan Resurssienhallinnasta tai valitaan kansiosta. Kun kuvat ovat Immich-palvelimella, niiden vieminen tällaiseen ohjelmaan on työlästä:

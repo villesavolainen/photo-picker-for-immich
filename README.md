@@ -6,6 +6,9 @@
 
 A desktop app for picking photos from your self-hosted [Immich](https://immich.app) library and dragging the **original files** straight into another desktop app, such as photobook software, a print-ordering app or a layout tool.
 
+<p align="center"><a href="docs/demo/demo.mp4"><img src="docs/demo/demo.gif" width="960" alt="Demo: browsing an Immich library, adding photos to the basket, and dragging them from the mini basket into a photobook editor"></a></p>
+<p align="center"><sub>A 50-second demo. <a href="docs/demo/demo.mp4">Full-quality video</a>. The photobook editor in the video is an example app.</sub></p>
+
 ## The problem it solves
 
 Many desktop apps, photobook and print-ordering software in particular, only take photos as local files: you drag them in from File Explorer or pick them from a folder. When your library lives on an Immich server, getting photos into such an app is a chore:
