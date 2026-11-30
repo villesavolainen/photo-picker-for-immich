@@ -1,7 +1,7 @@
 // Photo basket: keeps track of the selected photos and downloads their original files to a folder.
 // No Electron dependency, so the download logic can be tested with plain Node.
 
-import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { rename, unlink } from 'node:fs/promises'
 import { join, extname, basename } from 'node:path'
 import { Readable, Transform } from 'node:stream'
@@ -68,12 +68,18 @@ export class Basket {
     }
   }
 
+  /** Writes the state to disk, readable only by the user. */
+  private writeState(): void {
+    mkdirSync(this.opts.dataDir, { recursive: true })
+    writeFileSync(this.stateFile, JSON.stringify(this.items), { mode: 0o600 })
+    chmodSync(this.stateFile, 0o600)
+  }
+
   private persist(): void {
     if (this.saveTimer) return
     this.saveTimer = setTimeout(() => {
       this.saveTimer = null
-      mkdirSync(this.opts.dataDir, { recursive: true })
-      writeFileSync(this.stateFile, JSON.stringify(this.items))
+      this.writeState()
     }, 300)
   }
 
@@ -101,8 +107,7 @@ export class Basket {
   flush(): void {
     if (this.saveTimer) clearTimeout(this.saveTimer)
     this.saveTimer = null
-    mkdirSync(this.opts.dataDir, { recursive: true })
-    writeFileSync(this.stateFile, JSON.stringify(this.items))
+    this.writeState()
   }
 
   add(ids: string[]): number {

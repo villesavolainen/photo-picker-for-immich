@@ -115,6 +115,8 @@ export function sortBasket(items: BasketItem[], mode: BasketSort): BasketItem[] 
 export interface Settings {
   serverUrl: string
   hasApiKey: boolean
+  /** true if the key is stored unencrypted (system encryption was unavailable). */
+  apiKeyPlain: boolean
   folder: string
   cacheMb: number
   thumbSize: number
