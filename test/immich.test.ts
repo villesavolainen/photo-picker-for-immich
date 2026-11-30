@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
@@ -185,6 +185,40 @@ describe('Basket', () => {
     const res = await again.clear(true)
     assert.deepEqual(res, { removedItems: 5, deletedFiles: 5 })
     assert.ok(!existsSync(join(folder, files[0])))
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('does not trust basket.json paths outside the basket folder or malformed ids', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'immich-basket-'))
+    const folder = join(dir, 'Photo Picker')
+    const outside = join(dir, 'outside.txt')
+    writeFileSync(outside, 'secret')
+    const idOk = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+    const idDl = 'cccccccc-dddd-eeee-ffff-000000000000'
+    const idErr = 'bbbbbbbb-cccc-dddd-eeee-111111111111'
+    writeFileSync(
+      join(dir, 'basket.json'),
+      JSON.stringify([
+        { id: idOk, addedAt: 1, status: 'ready', progress: 1, fileName: 'outside.txt', path: outside, error: null, draggedAt: null, takenAt: null },
+        { id: 'not-a-valid/../id', addedAt: 2, status: 'ready', progress: 1, fileName: 'x.jpg', path: join(folder, 'x.jpg'), error: null },
+        { id: idDl, addedAt: 3, status: 'downloading', progress: 0.5, fileName: null, path: null, error: null },
+        { id: idErr, addedAt: 4, status: 'error', progress: 0, fileName: 'outside.txt', path: outside, error: 'x' }
+      ])
+    )
+    const basket = new Basket({ dataDir: dir, getFolder: () => folder, getClient: () => null, onChange: () => undefined })
+    const items = basket.list()
+    assert.equal(items.length, 3, 'a malformed id is dropped')
+    const tampered = items.find((i) => i.id === idOk)
+    assert.equal(tampered?.status, 'queued', 'a path outside the folder is not accepted')
+    assert.equal(tampered?.path, null)
+    assert.equal(items.find((i) => i.id === idDl)?.status, 'queued', 'an interrupted download is re-queued')
+    // The path of an errored item is nulled too, so clear(true) cannot delete it.
+    assert.equal(items.find((i) => i.id === idErr)?.path, null)
+    // No file from outside the folder may end up in a drag-out.
+    assert.equal(basket.readyPaths([idOk]).paths.length, 0)
+    const res = await basket.clear(true)
+    assert.equal(res.deletedFiles, 0, 'a file outside the folder is not deleted')
+    assert.ok(existsSync(outside), 'the outside file survives')
     rmSync(dir, { recursive: true, force: true })
   })
 

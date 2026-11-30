@@ -3,10 +3,10 @@
 
 import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { rename, unlink } from 'node:fs/promises'
-import { join, extname, basename } from 'node:path'
+import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import type { BasketItem, ClearBasketResult } from '../shared/types'
+import { isValidId, type BasketItem, type ClearBasketResult } from '../shared/types.ts'
 import type { ImmichClient } from './immich'
 import { t } from '../shared/i18n.ts'
 
@@ -59,16 +59,28 @@ export class Basket {
     try {
       if (!existsSync(this.stateFile)) return
       const stored = JSON.parse(readFileSync(this.stateFile, 'utf8')) as BasketItem[]
-      this.items = stored.map((it) => {
-        // Re-queue interrupted downloads and files that have gone missing.
-        if (it.status === 'downloading' || (it.status === 'ready' && (!it.path || !existsSync(it.path)))) {
-          return { ...it, status: 'queued', progress: 0, path: null }
-        }
-        return it
-      })
+      this.items = stored
+        .filter((it) => it && isValidId(it.id))
+        .map((it) => {
+          // A stored path must be inside the basket folder, otherwise it is not trusted
+          // for drag-out or for file deletion (clear).
+          const pathOk = !it.path || this.isInsideFolder(it.path)
+          // Re-queue interrupted downloads and files that are missing or tampered with.
+          if (it.status === 'downloading' || (it.status === 'ready' && (!pathOk || !it.path || !existsSync(it.path)))) {
+            return { ...it, status: 'queued', progress: 0, path: null }
+          }
+          if (!pathOk) return { ...it, path: null }
+          return it
+        })
     } catch {
       this.items = []
     }
+  }
+
+  /** Is the path inside the basket folder? */
+  private isInsideFolder(p: string): boolean {
+    const rel = relative(resolve(this.opts.getFolder()), resolve(p))
+    return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
   }
 
   /** Writes the state to disk, readable only by the user. */
