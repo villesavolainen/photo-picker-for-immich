@@ -1,20 +1,36 @@
 // Photo basket: keeps track of the selected photos and downloads their original files to a folder.
 // No Electron dependency, so the download logic can be tested with plain Node.
 
-import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { rename, unlink } from 'node:fs/promises'
-import { join, extname, basename } from 'node:path'
+import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import type { BasketItem, ClearBasketResult } from '../shared/types'
+import { isValidId, type BasketItem, type ClearBasketResult } from '../shared/types.ts'
 import type { ImmichClient } from './immich'
 import { t } from '../shared/i18n.ts'
 
 const CONCURRENCY = 3
 
+/** Maximum original file size in bytes: protects the disk against a hostile server. */
+export const MAX_ORIGINAL_BYTES = 1024 * 1024 * 1024
+
+/** Reserved Windows device names (CON, PRN, AUX, NUL, COM1–9, LPT1–9). */
+const RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
+/** Maximum file name length (on Windows the whole path may be at most 260 characters). */
+const MAX_FILE_NAME = 180
+
 /** Removes characters that Windows does not allow in file names. */
 export function safeFileName(name: string): string {
-  const cleaned = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').trim()
+  const strip = (s: string): string => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').trim()
+  let cleaned = strip(name)
+  const ext = extname(cleaned)
+  // Reserved device names (e.g. CON.jpg) must not be used as a file name.
+  if (RESERVED_NAMES.test(basename(cleaned, ext))) cleaned = `_${cleaned}`
+  if (cleaned.length > MAX_FILE_NAME) {
+    const keep = Math.max(1, MAX_FILE_NAME - ext.length)
+    cleaned = strip(cleaned.slice(0, keep) + ext)
+  }
   return cleaned || 'photo.jpg'
 }
 
@@ -56,24 +72,42 @@ export class Basket {
     try {
       if (!existsSync(this.stateFile)) return
       const stored = JSON.parse(readFileSync(this.stateFile, 'utf8')) as BasketItem[]
-      this.items = stored.map((it) => {
-        // Re-queue interrupted downloads and files that have gone missing.
-        if (it.status === 'downloading' || (it.status === 'ready' && (!it.path || !existsSync(it.path)))) {
-          return { ...it, status: 'queued', progress: 0, path: null }
-        }
-        return it
-      })
+      this.items = stored
+        .filter((it) => it && isValidId(it.id))
+        .map((it) => {
+          // A stored path must be inside the basket folder, otherwise it is not trusted
+          // for drag-out or for file deletion (clear).
+          const pathOk = !it.path || this.isInsideFolder(it.path)
+          // Re-queue interrupted downloads and files that are missing or tampered with.
+          if (it.status === 'downloading' || (it.status === 'ready' && (!pathOk || !it.path || !existsSync(it.path)))) {
+            return { ...it, status: 'queued', progress: 0, path: null }
+          }
+          if (!pathOk) return { ...it, path: null }
+          return it
+        })
     } catch {
       this.items = []
     }
+  }
+
+  /** Is the path inside the basket folder? */
+  private isInsideFolder(p: string): boolean {
+    const rel = relative(resolve(this.opts.getFolder()), resolve(p))
+    return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
+  }
+
+  /** Writes the state to disk, readable only by the user. */
+  private writeState(): void {
+    mkdirSync(this.opts.dataDir, { recursive: true })
+    writeFileSync(this.stateFile, JSON.stringify(this.items), { mode: 0o600 })
+    chmodSync(this.stateFile, 0o600)
   }
 
   private persist(): void {
     if (this.saveTimer) return
     this.saveTimer = setTimeout(() => {
       this.saveTimer = null
-      mkdirSync(this.opts.dataDir, { recursive: true })
-      writeFileSync(this.stateFile, JSON.stringify(this.items))
+      this.writeState()
     }, 300)
   }
 
@@ -101,8 +135,7 @@ export class Basket {
   flush(): void {
     if (this.saveTimer) clearTimeout(this.saveTimer)
     this.saveTimer = null
-    mkdirSync(this.opts.dataDir, { recursive: true })
-    writeFileSync(this.stateFile, JSON.stringify(this.items))
+    this.writeState()
   }
 
   add(ids: string[]): number {
@@ -278,10 +311,16 @@ export class Basket {
     const res = await client.raw(`/assets/${encodeURIComponent(item.id)}/original`, undefined, controller.signal)
     if (!res.body) throw new Error(t('err.emptyResponse'))
     const total = Number(res.headers.get('content-length') ?? 0)
+    // Prevent the disk from filling up: check the size from the header or mid-stream.
+    if (total > MAX_ORIGINAL_BYTES) throw new Error(t('err.fileTooLarge', { size: Math.round(MAX_ORIGINAL_BYTES / 1048576) }))
     let received = 0
     const progress = new Transform({
       transform: (chunk: Buffer, _enc, cb) => {
         received += chunk.length
+        if (received > MAX_ORIGINAL_BYTES) {
+          cb(new Error(t('err.fileTooLarge', { size: Math.round(MAX_ORIGINAL_BYTES / 1048576) })))
+          return
+        }
         if (total) {
           item.progress = Math.min(1, received / total)
           this.changed()

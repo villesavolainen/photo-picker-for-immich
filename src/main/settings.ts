@@ -2,11 +2,11 @@
 // The API key is encrypted with the operating system's own encryption (Electron safeStorage).
 
 import { app, safeStorage } from 'electron'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { LangPref } from '../shared/i18n'
+import { t, type LangPref } from '../shared/i18n'
 import type { Settings, SettingsUpdate } from '../shared/types'
-import { normalizeServerUrl } from './immich'
+import { isInsecureHttpUrl, normalizeServerUrl } from './immich'
 
 interface StoredSettings {
   serverUrl: string
@@ -65,7 +65,11 @@ function load(): StoredSettings {
 
 function save(): void {
   mkdirSync(app.getPath('userData'), { recursive: true })
-  writeFileSync(file(), JSON.stringify(load(), null, 2))
+  const target = file()
+  // The settings file contains the API key: only the user may read it. chmod also fixes
+  // the permissions of an existing file, because writeFileSync's mode only applies to new files.
+  writeFileSync(target, JSON.stringify(load(), null, 2), { mode: 0o600 })
+  chmodSync(target, 0o600)
 }
 
 export function getSettings(): Settings {
@@ -73,6 +77,7 @@ export function getSettings(): Settings {
   return {
     serverUrl: s.serverUrl,
     hasApiKey: Boolean(s.apiKeyEnc),
+    apiKeyPlain: Boolean(s.apiKeyEnc) && s.apiKeyPlain,
     folder: s.folder,
     cacheMb: s.cacheMb,
     thumbSize: s.thumbSize,
@@ -112,7 +117,11 @@ export function setLastUpdateCheck(time: number): void {
 
 export function updateSettings(update: SettingsUpdate): Settings {
   const s = load()
-  if (update.serverUrl !== undefined) s.serverUrl = normalizeServerUrl(update.serverUrl)
+  if (update.serverUrl !== undefined) {
+    // The API key must not go over an unencrypted connection.
+    if (isInsecureHttpUrl(update.serverUrl)) throw new Error(t('err.insecureHttp'))
+    s.serverUrl = normalizeServerUrl(update.serverUrl)
+  }
   if (update.apiKey !== undefined) {
     const key = update.apiKey.trim()
     if (!key) {

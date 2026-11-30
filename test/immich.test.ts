@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
-import { Basket, safeFileName } from '../src/main/basket.ts'
-import { ImmichClient, localDay, normalizeServerUrl, parseBucketAssets } from '../src/main/immich.ts'
+import { Basket, MAX_ORIGINAL_BYTES, safeFileName } from '../src/main/basket.ts'
+import { ImmichClient, isInsecureHttpUrl, localDay, normalizeServerUrl, parseBucketAssets } from '../src/main/immich.ts'
 import { langFromLocale, resolveLang, setLang, t } from '../src/shared/i18n.ts'
-import { sortBasket, type BasketItem } from '../src/shared/types.ts'
+import { isValidId, sortBasket, type BasketItem } from '../src/shared/types.ts'
 import { CHECK_INTERVAL_MS, isCheckDue } from '../src/main/updateSchedule.ts'
 import { ALBUM_ID, API_KEY, PERSON_ID, startMockServer, type MockAsset } from './mock-server.ts'
 
@@ -62,6 +62,26 @@ describe('helpers', () => {
     assert.equal(normalizeServerUrl('https://photos.example.com/api/'), 'https://photos.example.com')
   })
 
+  it('flags plain http only for remote servers', () => {
+    assert.equal(isInsecureHttpUrl('http://photos.example.com'), true)
+    assert.equal(isInsecureHttpUrl('http://photos.example.com:8080/api'), true)
+    assert.equal(isInsecureHttpUrl('http://127.0.0.1:2283'), false)
+    assert.equal(isInsecureHttpUrl('http://localhost:2283'), false)
+    assert.equal(isInsecureHttpUrl('http://[::1]:2283'), false)
+    assert.equal(isInsecureHttpUrl('http://work.pc.local'), true)
+    assert.equal(isInsecureHttpUrl('photos.example.com'), false, 'without a scheme the address becomes https')
+    assert.equal(isInsecureHttpUrl('https://photos.example.com'), false)
+  })
+
+  it('validates the id shape', () => {
+    assert.ok(isValidId('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'))
+    assert.ok(!isValidId('../etc/passwd'))
+    assert.ok(!isValidId('abc'))
+    assert.ok(!isValidId(''))
+    assert.ok(!isValidId(42))
+    assert.ok(!isValidId(null))
+  })
+
   it('computes the local day with the time zone offset', () => {
     assert.equal(localDay('2026-05-01T23:30:00.000Z', 2), '2026-05-02')
     assert.equal(localDay('2026-05-01T23:30:00.000Z', 0), '2026-05-01')
@@ -82,6 +102,13 @@ describe('helpers', () => {
   it('removes characters that Windows does not allow', () => {
     assert.equal(safeFileName('a:b?c*.jpg'), 'a_b_c_.jpg')
     assert.equal(safeFileName('   '), 'photo.jpg')
+    assert.equal(safeFileName('..\\..\\evil.jpg'), '.._.._evil.jpg')
+    // Reserved device names and over-long names must not end up as a file name.
+    assert.equal(safeFileName('CON.jpg'), '_CON.jpg')
+    assert.equal(safeFileName('NUL'), '_NUL')
+    assert.equal(safeFileName('com1'), '_com1')
+    const long = safeFileName(`${'x'.repeat(300)}.jpg`)
+    assert.ok(long.length <= 180 && long.endsWith('.jpg'), long.length.toString())
   })
 })
 
@@ -174,6 +201,63 @@ describe('Basket', () => {
     const res = await again.clear(true)
     assert.deepEqual(res, { removedItems: 5, deletedFiles: 5 })
     assert.ok(!existsSync(join(folder, files[0])))
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('does not trust basket.json paths outside the basket folder or malformed ids', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'immich-basket-'))
+    const folder = join(dir, 'Photo Picker')
+    const outside = join(dir, 'outside.txt')
+    writeFileSync(outside, 'secret')
+    const idOk = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+    const idDl = 'cccccccc-dddd-eeee-ffff-000000000000'
+    const idErr = 'bbbbbbbb-cccc-dddd-eeee-111111111111'
+    writeFileSync(
+      join(dir, 'basket.json'),
+      JSON.stringify([
+        { id: idOk, addedAt: 1, status: 'ready', progress: 1, fileName: 'outside.txt', path: outside, error: null, draggedAt: null, takenAt: null },
+        { id: 'not-a-valid/../id', addedAt: 2, status: 'ready', progress: 1, fileName: 'x.jpg', path: join(folder, 'x.jpg'), error: null },
+        { id: idDl, addedAt: 3, status: 'downloading', progress: 0.5, fileName: null, path: null, error: null },
+        { id: idErr, addedAt: 4, status: 'error', progress: 0, fileName: 'outside.txt', path: outside, error: 'x' }
+      ])
+    )
+    const basket = new Basket({ dataDir: dir, getFolder: () => folder, getClient: () => null, onChange: () => undefined })
+    const items = basket.list()
+    assert.equal(items.length, 3, 'a malformed id is dropped')
+    const tampered = items.find((i) => i.id === idOk)
+    assert.equal(tampered?.status, 'queued', 'a path outside the folder is not accepted')
+    assert.equal(tampered?.path, null)
+    assert.equal(items.find((i) => i.id === idDl)?.status, 'queued', 'an interrupted download is re-queued')
+    // The path of an errored item is nulled too, so clear(true) cannot delete it.
+    assert.equal(items.find((i) => i.id === idErr)?.path, null)
+    // No file from outside the folder may end up in a drag-out.
+    assert.equal(basket.readyPaths([idOk]).paths.length, 0)
+    const res = await basket.clear(true)
+    assert.equal(res.deletedFiles, 0, 'a file outside the folder is not deleted')
+    assert.ok(existsSync(outside), 'the outside file survives')
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('rejects an oversized download', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'immich-basket-'))
+    const folder = join(dir, 'out')
+    const id = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+    const client = new ImmichClient('http://127.0.0.1:1', 'key', (input) => {
+      const u = String(input)
+      if (u.includes('/original')) {
+        return Promise.resolve(new Response('x', { status: 200, headers: { 'content-length': String(MAX_ORIGINAL_BYTES + 1) } }))
+      }
+      return Promise.resolve(Response.json({ id, originalFileName: 'big.jpg', fileCreatedAt: '2026-01-01T00:00:00.000Z' }))
+    })
+    const basket = new Basket({ dataDir: dir, getFolder: () => folder, getClient: () => client, onChange: () => undefined })
+    basket.add([id])
+    for (let i = 0; i < 100 && basket.list()[0]?.status !== 'error'; i++) {
+      await new Promise((r) => setTimeout(r, 50))
+    }
+    const item = basket.list()[0]
+    assert.equal(item.status, 'error')
+    assert.match(item.error ?? '', /liian suuri/)
+    assert.ok(!existsSync(join(folder, 'big.jpg')), 'the oversized file is not left on disk')
     rmSync(dir, { recursive: true, force: true })
   })
 })
