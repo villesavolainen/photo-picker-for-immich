@@ -1,3 +1,5 @@
+<p align="center"><img src="resources/logo.svg" width="112" height="112" alt="Photo Picker for Immich -logo"></p>
+
 # Photo Picker for Immich
 
 *[In English](README.md)*

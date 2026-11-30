@@ -161,10 +161,27 @@ input[type='range'] {
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  line-height: 1.3;
-  padding: 4px 10px 16px;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  padding: 4px 6px 16px;
+}
+
+.brand svg {
+  flex: none;
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.login-brand svg {
+  flex: none;
 }
 
 .nav-item {

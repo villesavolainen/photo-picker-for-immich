@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell, type WebContents } from 'electron'
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import appIcon from '../../resources/icon.png?asset'
 import { pathToFileURL } from 'node:url'
 import { resolveLang, setLang, t } from '../shared/i18n'
 import { isValidId, type AppInfo, type ConnectionResult, type DragResult, type SettingsUpdate, type TimelineFilter } from '../shared/types'
@@ -101,6 +102,8 @@ function createWindow(): void {
     minWidth: 900,
     minHeight: 600,
     title: t('app.name'),
+    // Window and taskbar icon in development and on Linux; the installed Windows app uses the exe icon.
+    icon: appIcon,
     backgroundColor: '#14161a',
     autoHideMenuBar: true,
     webPreferences: {
