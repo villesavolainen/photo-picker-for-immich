@@ -147,6 +147,23 @@ export interface SettingsUpdate {
 }
 
 /** Information the UI needs before the first render. */
+/** One section of CHANGELOG.md. */
+export interface Release {
+  /** null for unreleased changes (shown only in development). */
+  version: string | null
+  date: string | null
+  /** Markdown: "### " headings, "- " list items, paragraphs, **bold** and `code`. */
+  notes: string
+}
+
+export interface ReleaseNotes {
+  /** The running app version. */
+  version: string
+  /** true after an update until the notes are opened or the reminder is dismissed. */
+  unseen: boolean
+  releases: Release[]
+}
+
 export interface AppInfo {
   lang: Lang
   platform: string

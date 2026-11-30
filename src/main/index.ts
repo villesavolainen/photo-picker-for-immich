@@ -1,14 +1,16 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell, type WebContents } from 'electron'
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import appIcon from '../../resources/icon.png?asset'
 import { pathToFileURL } from 'node:url'
 import { resolveLang, setLang, t } from '../shared/i18n'
-import { isValidId, type AppInfo, type ConnectionResult, type DragResult, type SettingsUpdate, type TimelineFilter } from '../shared/types'
+import { isValidId, type AppInfo, type ConnectionResult, type ReleaseNotes, type DragResult, type SettingsUpdate, type TimelineFilter } from '../shared/types'
 import { Basket } from './basket'
 import { ImmichClient, ImmichError, isInsecureHttpUrl } from './immich'
+import changelogText from '../../CHANGELOG.md?raw'
+import { parseReleases } from '../../scripts/changelog.mjs'
+import { windowIcon } from './icon'
 import { attachMain, bindMiniShortcut, closeMini, isMiniOpen, openMini } from './mini'
-import { getApiKey, getSettings, updateSettings } from './settings'
+import { getApiKey, getNotesSeen, getSettings, setNotesSeen, updateSettings } from './settings'
 import { cachedThumbPath, pruneCache, registerProtocol, registerSchemePrivileges } from './thumbs'
 import { checkForUpdates, downloadUpdate, getUpdateState, initUpdater, installUpdate } from './updater'
 
@@ -102,8 +104,7 @@ function createWindow(): void {
     minWidth: 900,
     minHeight: 600,
     title: t('app.name'),
-    // Window and taskbar icon in development and on Linux; the installed Windows app uses the exe icon.
-    icon: appIcon,
+    icon: windowIcon,
     backgroundColor: '#14161a',
     autoHideMenuBar: true,
     webPreferences: {
@@ -144,6 +145,23 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('settings:get', () => getSettings())
+
+  // Release notes, bundled from CHANGELOG.md at build time. `unseen` is true after an update until
+  // the user opens the notes or dismisses the reminder.
+  ipcMain.handle('notes:get', (): ReleaseNotes => {
+    const version = app.getVersion()
+    let seen = getNotesSeen()
+    if (seen === null) {
+      // First run with this feature: a new install has nothing to announce, but an existing user
+      // (already signed in) has just updated from an older version.
+      seen = getSettings().serverUrl ? '' : version
+      setNotesSeen(seen)
+    }
+    const releases = parseReleases(changelogText).filter((r) => r.version !== null || !app.isPackaged)
+    const unseen = seen !== version && releases.some((r) => r.version === version)
+    return { version, unseen, releases }
+  })
+  ipcMain.handle('notes:seen', () => setNotesSeen(app.getVersion()))
 
   ipcMain.handle('settings:update', (_e, update: SettingsUpdate) => {
     const before = getSettings().language

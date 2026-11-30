@@ -1,0 +1,43 @@
+# Changelog
+
+All notable changes to Photo Picker for Immich. Add every user-facing change under **Unreleased** as it is made. When a version is tagged, the release workflow publishes the Unreleased entries as the release notes and moves them under the new version here.
+
+## Unreleased
+
+### Added
+
+- "What's new" view with the release notes of every version. After an update a small reminder appears in the sidebar; it opens nothing by itself. The notes can be opened any time from the reminder, from **Settings → Updates → Release notes**, or by clicking the version number at the bottom of the sidebar.
+
+### Changed
+
+- Sharper app icon on the Windows taskbar and in Alt+Tab: the window now uses the multi-size icon, including the simplified mark made for the smallest sizes.
+
+## 1.0.2 - 2026-11-30
+
+### Added
+
+- New logo and app icon: a photo lifted from a stack, in the colours of the Immich logo. Shown in the installer, Start menu, desktop shortcut and taskbar, and in the app's sidebar and sign-in screen.
+
+## 1.0.1 - 2026-11-30
+
+### Security
+
+- The server address must use HTTPS. Plain HTTP is only accepted for local addresses, so the API key is never sent unencrypted.
+- The settings file (with the API key) and the basket file are readable only by your user account. Settings shows a warning if the key could not be stored encrypted.
+- The app windows cannot navigate away from the app's own pages.
+- Downloads and thumbnails have size limits, so a misbehaving server cannot fill the disk.
+- Basket data and photo ids are validated, and download file names are made safe for Windows (reserved names and overly long names).
+
+## 1.0.0 - 2026-11-30
+
+First public release.
+
+### Added
+
+- Browse your Immich library by timeline, albums, people and places.
+- Photo basket: collect photos and download the originals in the background.
+- Drag one, several or all ready photos out of the basket into another app, in the order shown. Sort by date added or date taken.
+- Mini basket (Ctrl+M): a narrow always-on-top strip next to the target app; double-click to return.
+- Photos you have dragged out are marked as used.
+- Automatic updates: daily or manual check, one-click update.
+- English and Finnish.

@@ -8,8 +8,9 @@ directories:
 files:
   - out/**/*
   - package.json
-  # Window icon, loaded at runtime from ../../resources/icon.png (see src/main/index.ts).
+  # Window icons, loaded at runtime from ../../resources/ (see src/main/icon.ts).
   - resources/icon.png
+  - resources/icon.ico
 win:
   # Multi-size icon (16-256 px); the 16-24 px sizes use the simplified mark in resources/logo-small.svg.
   icon: resources/icon.ico

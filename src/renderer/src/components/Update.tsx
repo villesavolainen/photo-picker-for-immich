@@ -77,10 +77,13 @@ export function UpdateBar(): React.JSX.Element | null {
 /** Updates section in Settings: version, automatic check and "Check now". */
 export function UpdateSettings({
   autoUpdate,
-  onAutoUpdateChange
+  onAutoUpdateChange,
+  onShowNotes
 }: {
   autoUpdate: boolean
   onAutoUpdateChange(v: boolean): void
+  /** Opens the "What's new" view. */
+  onShowNotes(): void
 }): React.JSX.Element {
   const state = useUpdateState()
   const busy = state?.status === 'checking' || state?.status === 'downloading'
@@ -135,6 +138,9 @@ export function UpdateSettings({
       <legend>{t('update.title')}</legend>
       <div className="row">
         <span className="update-version">{t('update.version', { version: appVersion() })}</span>
+        <button type="button" className="link-btn" onClick={onShowNotes}>
+          {t('update.releaseNotes')}
+        </button>
         <span className="spacer" />
         <button
           type="button"

@@ -65,9 +65,10 @@ interface SettingsDialogProps {
   onClose(): void
   onSaved(s: Settings, info?: ConnectionInfo): void
   onLogout(): void
+  onShowNotes(): void
 }
 
-export function SettingsDialog({ settings, info, onClose, onSaved, onLogout }: SettingsDialogProps): React.JSX.Element {
+export function SettingsDialog({ settings, info, onClose, onSaved, onLogout, onShowNotes }: SettingsDialogProps): React.JSX.Element {
   const [url, setUrl] = useState(settings.serverUrl)
   const [key, setKey] = useState('')
   const [folder, setFolder] = useState(settings.folder)
@@ -148,7 +149,7 @@ export function SettingsDialog({ settings, info, onClose, onSaved, onLogout }: S
             <option value="en">English</option>
           </select>
         </label>
-        <UpdateSettings autoUpdate={autoUpdate} onAutoUpdateChange={setAutoUpdate} />
+        <UpdateSettings autoUpdate={autoUpdate} onAutoUpdateChange={setAutoUpdate} onShowNotes={onShowNotes} />
         {error && <div className="form-error">{error}</div>}
         <div className="modal-actions">
           <button type="button" className="btn ghost danger" onClick={onLogout}>

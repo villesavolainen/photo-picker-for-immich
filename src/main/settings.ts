@@ -23,6 +23,8 @@ interface StoredSettings {
   autoUpdate: boolean
   /** Time of the last update check (ms), or null. */
   lastUpdateCheck: number | null
+  /** App version whose release notes the user has seen or dismissed; null before the first run. */
+  notesSeenVersion: string | null
 }
 
 export interface Bounds {
@@ -45,7 +47,8 @@ function defaults(): StoredSettings {
     miniBounds: null,
     language: 'auto',
     autoUpdate: true,
-    lastUpdateCheck: null
+    lastUpdateCheck: null,
+    notesSeenVersion: null
   }
 }
 
@@ -112,6 +115,16 @@ export function getLastUpdateCheck(): number | null {
 
 export function setLastUpdateCheck(time: number): void {
   load().lastUpdateCheck = time
+  save()
+}
+
+export function getNotesSeen(): string | null {
+  const v = load().notesSeenVersion
+  return typeof v === 'string' ? v : null
+}
+
+export function setNotesSeen(version: string): void {
+  load().notesSeenVersion = version
   save()
 }
 
