@@ -33,6 +33,21 @@ export function normalizeServerUrl(input: string): string {
   return url
 }
 
+/**
+ * true if the address is plain http:// and the host is not local. The API key must not
+ * go over an unencrypted connection, so such an address has to be rejected before connecting.
+ */
+export function isInsecureHttpUrl(input: string): boolean {
+  try {
+    const u = new URL(normalizeServerUrl(input))
+    if (u.protocol !== 'http:') return false
+    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '')
+    return host !== 'localhost' && host !== '127.0.0.1' && host !== '::1' && !host.endsWith('.localhost')
+  } catch {
+    return false
+  }
+}
+
 /** Computes the photo's local day from the UTC time and the time zone offset. */
 export function localDay(fileCreatedAt: string, offsetHours: number | null | undefined): string {
   const t = Date.parse(fileCreatedAt)

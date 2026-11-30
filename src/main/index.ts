@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { resolveLang, setLang, t } from '../shared/i18n'
 import type { AppInfo, ConnectionResult, DragResult, SettingsUpdate, TimelineFilter } from '../shared/types'
 import { Basket } from './basket'
-import { ImmichClient, ImmichError } from './immich'
+import { ImmichClient, ImmichError, isInsecureHttpUrl } from './immich'
 import { attachMain, bindMiniShortcut, closeMini, isMiniOpen, openMini } from './mini'
 import { getApiKey, getSettings, updateSettings } from './settings'
 import { cachedThumbPath, pruneCache, registerProtocol, registerSchemePrivileges } from './thumbs'
@@ -135,6 +135,8 @@ function registerIpc(): void {
 
   // Tests the connection before the settings are saved.
   ipcMain.handle('connection:test', async (_e, serverUrl: string, apiKey: string) => {
+    // Never send the key to an unencrypted address, not even for the test request.
+    if (isInsecureHttpUrl(serverUrl)) throw new Error(t('err.insecureHttp'))
     const key = apiKey || getApiKey() || ''
     return new ImmichClient(serverUrl, key).connect()
   })
