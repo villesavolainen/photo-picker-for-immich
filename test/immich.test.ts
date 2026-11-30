@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
 import { Basket, safeFileName } from '../src/main/basket.ts'
-import { ImmichClient, localDay, normalizeServerUrl, parseBucketAssets } from '../src/main/immich.ts'
+import { ImmichClient, isInsecureHttpUrl, localDay, normalizeServerUrl, parseBucketAssets } from '../src/main/immich.ts'
 import { langFromLocale, resolveLang, setLang, t } from '../src/shared/i18n.ts'
 import { sortBasket, type BasketItem } from '../src/shared/types.ts'
 import { CHECK_INTERVAL_MS, isCheckDue } from '../src/main/updateSchedule.ts'
@@ -60,6 +60,17 @@ describe('helpers', () => {
   it('normalises the server address', () => {
     assert.equal(normalizeServerUrl('photos.example.com/'), 'https://photos.example.com')
     assert.equal(normalizeServerUrl('https://photos.example.com/api/'), 'https://photos.example.com')
+  })
+
+  it('flags plain http only for remote servers', () => {
+    assert.equal(isInsecureHttpUrl('http://photos.example.com'), true)
+    assert.equal(isInsecureHttpUrl('http://photos.example.com:8080/api'), true)
+    assert.equal(isInsecureHttpUrl('http://127.0.0.1:2283'), false)
+    assert.equal(isInsecureHttpUrl('http://localhost:2283'), false)
+    assert.equal(isInsecureHttpUrl('http://[::1]:2283'), false)
+    assert.equal(isInsecureHttpUrl('http://work.pc.local'), true)
+    assert.equal(isInsecureHttpUrl('photos.example.com'), false, 'without a scheme the address becomes https')
+    assert.equal(isInsecureHttpUrl('https://photos.example.com'), false)
   })
 
   it('computes the local day with the time zone offset', () => {

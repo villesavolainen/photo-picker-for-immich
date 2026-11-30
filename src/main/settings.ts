@@ -4,9 +4,9 @@
 import { app, safeStorage } from 'electron'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { LangPref } from '../shared/i18n'
+import { t, type LangPref } from '../shared/i18n'
 import type { Settings, SettingsUpdate } from '../shared/types'
-import { normalizeServerUrl } from './immich'
+import { isInsecureHttpUrl, normalizeServerUrl } from './immich'
 
 interface StoredSettings {
   serverUrl: string
@@ -112,7 +112,11 @@ export function setLastUpdateCheck(time: number): void {
 
 export function updateSettings(update: SettingsUpdate): Settings {
   const s = load()
-  if (update.serverUrl !== undefined) s.serverUrl = normalizeServerUrl(update.serverUrl)
+  if (update.serverUrl !== undefined) {
+    // The API key must not go over an unencrypted connection.
+    if (isInsecureHttpUrl(update.serverUrl)) throw new Error(t('err.insecureHttp'))
+    s.serverUrl = normalizeServerUrl(update.serverUrl)
+  }
   if (update.apiKey !== undefined) {
     const key = update.apiKey.trim()
     if (!key) {
