@@ -83,7 +83,12 @@ export function BasketPanel(): React.JSX.Element {
         const raw = e.dataTransfer.getData(DRAG_MIME)
         if (raw) {
           e.preventDefault()
-          void addToBasket(JSON.parse(raw) as string[])
+          try {
+            const parsed: unknown = JSON.parse(raw)
+            if (Array.isArray(parsed)) void addToBasket(parsed.filter((x): x is string => typeof x === 'string'))
+          } catch {
+            /* malformed drag data: ignore it */
+          }
         }
       }}
     >
