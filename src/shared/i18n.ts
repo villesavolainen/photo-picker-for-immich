@@ -65,6 +65,8 @@ const fi = {
   'settings.connectedAs': 'Yhdistetty: {user} · Immich {version}',
   'settings.user': 'käyttäjä',
   'settings.keyUnchanged': 'Jätä tyhjäksi, jos ei muutu',
+  'settings.keyPlainWarning':
+    'Järjestelmän salaus ei ole käytössä, joten API-avain tallennetaan salaamattomana asetustiedostoon. Asetustiedosto on suojattu vain tiedosto-oikeuksilla.',
   'settings.folder': 'Korin kansio',
   'settings.choose': 'Valitse…',
   'settings.cache': 'Pikkukuvien välimuisti (Mt)',
@@ -247,6 +249,8 @@ const en: Record<MsgKey, Entry> = {
   'settings.connectedAs': 'Connected: {user} · Immich {version}',
   'settings.user': 'user',
   'settings.keyUnchanged': 'Leave empty to keep the current key',
+  'settings.keyPlainWarning':
+    'System encryption is unavailable, so the API key is stored unencrypted in the settings file. The settings file is protected by file permissions only.',
   'settings.folder': 'Basket folder',
   'settings.choose': 'Choose…',
   'settings.cache': 'Thumbnail cache (MB)',

@@ -779,6 +779,11 @@ input[type='range'] {
   font-size: 13px;
 }
 
+.form-warn {
+  color: var(--accent);
+  font-size: 13px;
+}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;

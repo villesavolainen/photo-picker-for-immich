@@ -115,6 +115,7 @@ export function SettingsDialog({ settings, info, onClose, onSaved, onLogout }: S
           {t('field.apiKey')}
           <input value={key} onChange={(e) => setKey(e.target.value)} type="password" placeholder={t('settings.keyUnchanged')} />
         </label>
+        {settings.apiKeyPlain && <p className="form-warn">{t('settings.keyPlainWarning')}</p>}
         <label>
           {t('settings.folder')}
           <div className="row">
