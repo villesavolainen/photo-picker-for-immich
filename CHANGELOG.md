@@ -4,6 +4,8 @@ All notable changes to Photo Picker for Immich. Add every user-facing change und
 
 ## Unreleased
 
+## 1.0.7 - 2026-11-30
+
 ### Added
 
 - Camera RAW photos (NEF, CR2, CR3, ARW, DNG, RAF, ORF, RW2 and others) can be converted to JPG, because most other apps cannot open RAW files. New setting **RAW photos: convert to JPG?** with *Ask* (default), *Yes* and *No*. With *Ask*, the basket asks the first time RAW photos are added, and **Remember my choice** saves the answer as the setting. Converted photos are marked *NEF → JPG*, and a short message says when photos have been converted. The JPG keeps the photo's orientation and date taken.
