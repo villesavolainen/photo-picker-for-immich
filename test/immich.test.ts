@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
-import { Basket, safeFileName } from '../src/main/basket.ts'
+import { Basket, MAX_ORIGINAL_BYTES, safeFileName } from '../src/main/basket.ts'
 import { ImmichClient, isInsecureHttpUrl, localDay, normalizeServerUrl, parseBucketAssets } from '../src/main/immich.ts'
 import { langFromLocale, resolveLang, setLang, t } from '../src/shared/i18n.ts'
 import { sortBasket, type BasketItem } from '../src/shared/types.ts'
@@ -185,6 +185,29 @@ describe('Basket', () => {
     const res = await again.clear(true)
     assert.deepEqual(res, { removedItems: 5, deletedFiles: 5 })
     assert.ok(!existsSync(join(folder, files[0])))
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('rejects an oversized download', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'immich-basket-'))
+    const folder = join(dir, 'out')
+    const id = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+    const client = new ImmichClient('http://127.0.0.1:1', 'key', (input) => {
+      const u = String(input)
+      if (u.includes('/original')) {
+        return Promise.resolve(new Response('x', { status: 200, headers: { 'content-length': String(MAX_ORIGINAL_BYTES + 1) } }))
+      }
+      return Promise.resolve(Response.json({ id, originalFileName: 'big.jpg', fileCreatedAt: '2026-01-01T00:00:00.000Z' }))
+    })
+    const basket = new Basket({ dataDir: dir, getFolder: () => folder, getClient: () => client, onChange: () => undefined })
+    basket.add([id])
+    for (let i = 0; i < 100 && basket.list()[0]?.status !== 'error'; i++) {
+      await new Promise((r) => setTimeout(r, 50))
+    }
+    const item = basket.list()[0]
+    assert.equal(item.status, 'error')
+    assert.match(item.error ?? '', /liian suuri/)
+    assert.ok(!existsSync(join(folder, 'big.jpg')), 'the oversized file is not left on disk')
     rmSync(dir, { recursive: true, force: true })
   })
 })

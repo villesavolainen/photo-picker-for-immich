@@ -12,6 +12,9 @@ import { t } from '../shared/i18n.ts'
 
 const CONCURRENCY = 3
 
+/** Maximum original file size in bytes: protects the disk against a hostile server. */
+export const MAX_ORIGINAL_BYTES = 1024 * 1024 * 1024
+
 /** Removes characters that Windows does not allow in file names. */
 export function safeFileName(name: string): string {
   const cleaned = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').trim()
@@ -283,10 +286,16 @@ export class Basket {
     const res = await client.raw(`/assets/${encodeURIComponent(item.id)}/original`, undefined, controller.signal)
     if (!res.body) throw new Error(t('err.emptyResponse'))
     const total = Number(res.headers.get('content-length') ?? 0)
+    // Prevent the disk from filling up: check the size from the header or mid-stream.
+    if (total > MAX_ORIGINAL_BYTES) throw new Error(t('err.fileTooLarge', { size: Math.round(MAX_ORIGINAL_BYTES / 1048576) }))
     let received = 0
     const progress = new Transform({
       transform: (chunk: Buffer, _enc, cb) => {
         received += chunk.length
+        if (received > MAX_ORIGINAL_BYTES) {
+          cb(new Error(t('err.fileTooLarge', { size: Math.round(MAX_ORIGINAL_BYTES / 1048576) })))
+          return
+        }
         if (total) {
           item.progress = Math.min(1, received / total)
           this.changed()

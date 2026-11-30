@@ -13,6 +13,9 @@ import type { ImmichClient } from './immich'
 
 export const SCHEME = 'immich'
 
+/** Maximum thumbnail/image size in bytes: protects disk and memory against a hostile server. */
+export const MAX_THUMB_BYTES = 20 * 1024 * 1024
+
 /** Must be called before the app is ready. */
 export function registerSchemePrivileges(): void {
   protocol.registerSchemesAsPrivileged([
@@ -92,6 +95,7 @@ export function registerProtocol(getClient: () => ImmichClient | null, getCacheM
     try {
       const res = await client.raw(target[0], target[1])
       const buf = Buffer.from(await res.arrayBuffer())
+      if (buf.length > MAX_THUMB_BYTES) return new Response('too large', { status: 413 })
       if (cacheable) {
         await writeFile(cacheFile, buf).catch(() => undefined)
         if (++writesSincePrune > 500) {
