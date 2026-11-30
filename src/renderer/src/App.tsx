@@ -4,6 +4,7 @@ import type { ConnectionInfo, Settings } from '../../shared/types'
 import { BasketPanel } from './components/BasketPanel'
 import { Login, SettingsDialog } from './components/Connection'
 import { Preview } from './components/Preview'
+import { Logo } from './components/Logo'
 import { UpdateBar } from './components/Update'
 import { appVersion } from './util'
 import { AppProvider, useApp } from './context'
@@ -117,7 +118,10 @@ function Shell(): React.JSX.Element {
   return (
     <div className="app">
       <nav className="sidebar">
-        <div className="brand">{t('app.name')}</div>
+        <div className="brand">
+          <Logo size={30} />
+          <span>{t('app.name')}</span>
+        </div>
         {NAV.map((n) => (
           <button
             key={n.id}

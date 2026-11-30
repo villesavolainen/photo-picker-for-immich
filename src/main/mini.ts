@@ -5,6 +5,7 @@
 
 import { BrowserWindow, screen, type Input, type WebContents } from 'electron'
 import { join } from 'node:path'
+import appIcon from '../../resources/icon.png?asset'
 import { t } from '../shared/i18n'
 import { getMiniBounds, setMiniBounds, type Bounds } from './settings'
 
@@ -58,6 +59,7 @@ export function openMini(main: BrowserWindow): void {
     maximizable: false,
     fullscreenable: false,
     title: t('basket.title'),
+    icon: appIcon,
     backgroundColor: '#191c20',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

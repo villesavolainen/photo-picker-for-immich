@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { t, type LangPref } from '../../../shared/i18n'
 import type { ConnectionInfo, Settings } from '../../../shared/types'
 import { errorText } from '../util'
+import { Logo } from './Logo'
 import { UpdateSettings } from './Update'
 
 /** First start: server address and API key. */
@@ -29,7 +30,10 @@ export function Login({ settings, onDone }: { settings: Settings; onDone(info: C
   return (
     <div className="login">
       <form className="login-card" onSubmit={submit}>
-        <h1>{t('app.name')}</h1>
+        <div className="login-brand">
+          <Logo size={56} />
+          <h1>{t('app.name')}</h1>
+        </div>
         <p className="muted">{t('login.intro')}</p>
         <label>
           {t('field.server')}

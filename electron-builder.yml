@@ -8,8 +8,11 @@ directories:
 files:
   - out/**/*
   - package.json
+  # Window icon, loaded at runtime from ../../resources/icon.png (see src/main/index.ts).
+  - resources/icon.png
 win:
-  icon: resources/icon.png
+  # Multi-size icon (16-256 px); the 16-24 px sizes use the simplified mark in resources/logo-small.svg.
+  icon: resources/icon.ico
   target:
     - target: nsis
       arch: [x64]
