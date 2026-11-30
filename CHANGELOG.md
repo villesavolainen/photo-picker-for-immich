@@ -4,6 +4,8 @@ All notable changes to Photo Picker for Immich. Add every user-facing change und
 
 ## Unreleased
 
+## 1.0.5 - 2026-11-30
+
 ### Changed
 
 - The **Mini basket** button is now at the top of the photo basket, above the basket title and sort order, matching the mini basket where **Full view** is at the top.
