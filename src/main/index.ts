@@ -9,7 +9,7 @@ import { ImmichClient, ImmichError, isInsecureHttpUrl } from './immich'
 import changelogText from '../../CHANGELOG.md?raw'
 import { parseReleases } from '../../scripts/changelog.mjs'
 import { windowIcon } from './icon'
-import { attachMain, bindMiniShortcut, closeMini, isMiniOpen, openMini } from './mini'
+import { attachMain, bindMiniShortcut, closeMini, miniDragEnd, miniDragMove, miniDragStart, isMiniOpen, openMini } from './mini'
 import { getApiKey, getNotesSeen, getSettings, setNotesSeen, updateSettings } from './settings'
 import { cachedThumbPath, pruneCache, registerProtocol, registerSchemePrivileges } from './thumbs'
 import { checkForUpdates, downloadUpdate, getUpdateState, initUpdater, installUpdate } from './updater'
@@ -286,6 +286,10 @@ function registerIpc(): void {
   })
   ipcMain.handle('mini:close', () => closeMini())
   ipcMain.handle('mini:isOpen', () => isMiniOpen())
+  const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+  ipcMain.on('mini:dragStart', (_e, x: unknown, y: unknown) => miniDragStart(num(x), num(y)))
+  ipcMain.on('mini:dragMove', (_e, x: unknown, y: unknown) => miniDragMove(num(x), num(y)))
+  ipcMain.on('mini:dragEnd', () => miniDragEnd())
 }
 
 app.whenReady().then(() => {

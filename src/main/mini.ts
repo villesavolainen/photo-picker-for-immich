@@ -69,6 +69,8 @@ export function openMini(main: BrowserWindow): void {
   })
   // Stays on top of full-screen windows too.
   mini.setAlwaysOnTop(true, 'floating')
+  // macOS: full-screen apps live in their own Space; show the strip there as well.
+  if (process.platform === 'darwin') mini.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   bindMiniShortcut(mini.webContents)
 
   // Clicks on the drag handle (-webkit-app-region: drag) go to Windows, not to the page, so a
@@ -111,6 +113,29 @@ export function openMini(main: BrowserWindow): void {
 }
 
 /** Closes the mini basket. With `fromMain`, the main window is already restored and left alone. */
+let dragFrom: { pointerX: number; pointerY: number; x: number; y: number } | null = null
+
+/**
+ * Moving the mini basket from its header without a system drag region (macOS). There, a drag
+ * region would swallow the double-click that returns to the full view, so the page moves the
+ * window itself. Coordinates are screen coordinates of the pointer.
+ */
+export function miniDragStart(pointerX: number, pointerY: number): void {
+  if (!mini || mini.isDestroyed()) return
+  const [x, y] = mini.getPosition()
+  dragFrom = { pointerX, pointerY, x, y }
+}
+
+export function miniDragMove(pointerX: number, pointerY: number): void {
+  if (!mini || mini.isDestroyed() || !dragFrom) return
+  mini.setPosition(Math.round(dragFrom.x + pointerX - dragFrom.pointerX), Math.round(dragFrom.y + pointerY - dragFrom.pointerY))
+}
+
+export function miniDragEnd(): void {
+  if (dragFrom && mini && !mini.isDestroyed()) setMiniBounds(mini.getBounds())
+  dragFrom = null
+}
+
 export function closeMini(fromMain = false): void {
   if (!mini || mini.isDestroyed()) return
   closingFromMain = fromMain

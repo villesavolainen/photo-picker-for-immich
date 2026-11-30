@@ -7,7 +7,7 @@ import { Basket, MAX_ORIGINAL_BYTES, safeFileName } from '../src/main/basket.ts'
 import { ImmichClient, isInsecureHttpUrl, localDay, normalizeServerUrl, parseBucketAssets } from '../src/main/immich.ts'
 import { langFromLocale, resolveLang, setLang, t } from '../src/shared/i18n.ts'
 import { isValidId, sortBasket, type BasketItem } from '../src/shared/types.ts'
-import { CHECK_INTERVAL_MS, isCheckDue } from '../src/main/updateSchedule.ts'
+import { CHECK_INTERVAL_MS, isCheckDue, isNewerVersion } from '../src/main/updateSchedule.ts'
 import { ALBUM_ID, API_KEY, PERSON_ID, startMockServer, type MockAsset } from './mock-server.ts'
 
 let url = ''
@@ -304,6 +304,17 @@ describe('update schedule', () => {
     assert.equal(isCheckDue(now - CHECK_INTERVAL_MS + 60_000, now), false)
     assert.equal(isCheckDue(now - CHECK_INTERVAL_MS, now), true)
     assert.equal(isCheckDue(now - 3 * CHECK_INTERVAL_MS, now), true)
+  })
+
+  it('compares versions for the macOS update check', () => {
+    assert.equal(isNewerVersion('1.0.8', '1.0.7'), true)
+    assert.equal(isNewerVersion('v1.0.10', '1.0.9'), true)
+    assert.equal(isNewerVersion('1.1.0', '1.0.99'), true)
+    assert.equal(isNewerVersion('2.0.0', '1.9.9'), true)
+    assert.equal(isNewerVersion('1.0.7', '1.0.7'), false)
+    assert.equal(isNewerVersion('1.0.6', '1.0.7'), false)
+    assert.equal(isNewerVersion('1.0.8-beta.1', '1.0.7'), true)
+    assert.equal(isNewerVersion('', '1.0.7'), false)
   })
 
   it('is due when the last check is in the future (clock changed)', () => {

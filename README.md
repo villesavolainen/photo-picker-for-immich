@@ -31,7 +31,7 @@ Photo Picker removes the middle steps. You browse your library the same way as i
 - **Mini basket:** press **Ctrl+M** or the *Mini basket* button and the app shrinks into a narrow strip at the right edge of the screen that always stays on top. Keep the target app full screen underneath and drag photos from the strip directly onto it. The strip can be moved and resized, and its position is remembered. Used photos can be hidden. Return to the full view with the *Full view* button at the top, Ctrl+M, a double-click anywhere in the strip, or the taskbar.
 - **RAW photos:** camera RAW files (NEF, CR2, CR3, ARW, DNG, RAF, ORF, RW2 and others) are recognised in the basket. Most other apps cannot open them, so the app can convert them to JPG. The setting *RAW photos: convert to JPG?* in Settings is *Ask* (default), *Yes* or *No*. With *Ask*, the basket shows a question the first time RAW photos are added, with *Remember my choice* to save the answer as the setting. Converted photos are marked *NEF → JPG*, and a short message says when photos have been converted. The JPG is Immich's full-size image when the server has generated one, otherwise the full-size JPEG that the camera stores inside the RAW file; the photo's orientation and date taken are kept.
 - **Preview:** double-click a photo; the arrow keys browse.
-- **Automatic updates:** the app checks for a new version every time it starts and once a day while it stays open (you can turn this off) or when you click *Check now* in Settings. When one is found, a bar at the top offers *Update now*; after the download, *Restart and update* installs it. A downloaded update is also installed when you close the app.
+- **Automatic updates:** the app checks for a new version every time it starts and once a day while it stays open (you can turn this off) or when you click *Check now* in Settings. When one is found, a bar at the top offers *Update now*; after the download, *Restart and update* installs it. A downloaded update is also installed when you close the app. On macOS the app tells you about the new version and links to the download, but does not install it itself (see below).
 - **What's new:** after an update, a small reminder in the sidebar links to the release notes. Nothing opens by itself. The notes for every version are always available under *Settings → Updates → Release notes*, or by clicking the version number at the bottom of the sidebar.
 - **Languages:** English and Finnish. The app follows the system language and falls back to English if the system language is not supported. You can change the language in Settings.
 - **Security:** the API key is encrypted with the operating system's own encryption and never leaves the app's main process; the settings file is readable only by your user account. The server address must use HTTPS (plain HTTP is only allowed for local addresses). If the OS offers no encryption (e.g. Linux without a keyring), the key is stored unencrypted and the app warns you about it. Thumbnails are cached on disk (2 GB by default).
@@ -40,12 +40,13 @@ The app only reads from Immich: it never uploads, edits or deletes anything on t
 
 ## Getting started
 
-1. Download the latest `Photo-Picker-for-Immich-Setup-*.exe` from [Releases](../../releases) and run it.
-   The installer is not code-signed. If Windows shows "Windows protected your PC", choose **More info → Run anyway**.
+1. Download the app from [Releases](../../releases):
+   - **Windows:** `Photo-Picker-for-Immich-Setup-*.exe`. Run it. The installer is not code-signed. If Windows shows "Windows protected your PC", choose **More info → Run anyway**.
+   - **macOS:** `Photo-Picker-for-Immich-*-mac.dmg` (one app for Apple silicon and Intel Macs). Open it and drag the app to *Applications*. The app is not signed with an Apple Developer ID, so the first time macOS says it cannot verify the app: close the message, open **System Settings → Privacy & Security**, and choose **Open Anyway** next to Photo Picker for Immich.
 2. Create a user API key in Immich (see below).
 3. Start the app and enter your Immich server address and the API key.
 
-Downloaded originals go to `Pictures\Photo Picker` by default. You can change the folder in Settings.
+Downloaded originals go to `Pictures\Photo Picker` (macOS: `Pictures/Photo Picker`) by default. You can change the folder in Settings.
 
 ### API key
 
@@ -60,7 +61,8 @@ The exact permission names are shown in Immich's API key dialog. The app is buil
 
 ## Known limitations
 
-- Windows is the supported platform. A macOS build is configured but untested.
+- Windows and macOS are supported. The macOS app is unsigned: it needs **Open Anyway** once, and updates are downloaded and installed by hand (drag the new app to *Applications* to replace the old one). macOS may ask once after each update whether the app may use its saved key in the keychain; choose *Always Allow*.
+- On macOS the mini basket is moved by its header like on Windows; double-click the header (or anywhere in the strip) to return to the full view.
 - Whether a target app accepts HEIC photos depends on that app.
 - The app can't tell whether a drag was dropped or cancelled, so a photo is marked *Used* as soon as you start dragging it. Click the mark to clear it, or use *Reset marks*.
 - Some target apps only reference the files instead of copying them. Keep the basket folder until you are done with the project.
@@ -75,6 +77,7 @@ npm run dev          # run the app in development mode
 npm test             # tests against a mock Immich server
 npm run typecheck
 npm run dist:win     # Windows installer into dist/
+npm run dist:mac     # macOS .dmg into dist/ (on a Mac)
 ```
 
 To try the UI without a real server, start the mock server: `node --experimental-strip-types test/mock-server.ts` (address `http://127.0.0.1:2283`, API key `test-key`).
@@ -83,15 +86,15 @@ See [AGENTS.md](AGENTS.md) for architecture notes and conventions.
 
 ## Releases
 
-GitHub Actions builds the Windows installer (`.github/workflows/release.yml`):
+GitHub Actions builds the Windows installer and the macOS app on GitHub's Windows and Mac runners, and publishes both in one release (`.github/workflows/release.yml`):
 
 - **Changelog:** every user-facing change is added to [CHANGELOG.md](CHANGELOG.md) under *Unreleased* as it is made.
-- **Release:** push a new tag in the form `vX.Y.Z`, for example `git tag v1.1.0 && git push origin v1.1.0`. The workflow takes the app version from the tag, builds the installer and publishes the release automatically. The release notes are the *Unreleased* entries from the changelog, plus install instructions and a link to the full list of changes. The same notes are built into the app for its *What's new* view. After the release the workflow moves the entries under the new version in `CHANGELOG.md` and commits that to `main` (pull before your next change). It takes about 10 minutes. There is no need to update `package.json` first.
+- **Release:** push a new tag in the form `vX.Y.Z`, for example `git tag v1.1.0 && git push origin v1.1.0`. The workflow takes the app version from the tag, builds the Windows installer and the macOS `.dmg`, and publishes the release automatically. The release notes are the *Unreleased* entries from the changelog, plus install instructions and a link to the full list of changes. The same notes are built into the app for its *What's new* view. After the release the workflow moves the entries under the new version in `CHANGELOG.md` and commits that to `main` (pull before your next change). It takes about 10 minutes. There is no need to update `package.json` first.
 - If *Unreleased* is empty, the release gets GitHub's generated list of changes instead.
 - A tag with a suffix, such as `v1.1.0-beta.1`, is published as a pre-release. Installed apps don't update to pre-releases.
 - You can also create the release on GitHub (*Releases → Draft a new release*) with a new tag; the installer and update files are then attached to that release. If you leave its description empty, the changelog notes are filled in.
-- Installed apps find the new version through the release's `latest.yml`, so the repository and its releases must be public.
-- **Test build without a release:** *Actions → Windows installer → Run workflow*. The `.exe` is in the run's *Artifacts*.
+- Installed Windows apps find the new version through the release's `latest.yml`, and Mac apps through GitHub's latest-release information, so the repository and its releases must be public.
+- **Test build without a release:** *Actions → Release → Run workflow*. The `.exe` and the `.dmg` are in the run's *Artifacts*.
 
 ## Project structure
 
