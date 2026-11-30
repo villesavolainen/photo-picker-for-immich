@@ -15,9 +15,22 @@ const CONCURRENCY = 3
 /** Maximum original file size in bytes: protects the disk against a hostile server. */
 export const MAX_ORIGINAL_BYTES = 1024 * 1024 * 1024
 
+/** Reserved Windows device names (CON, PRN, AUX, NUL, COM1–9, LPT1–9). */
+const RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
+/** Maximum file name length (on Windows the whole path may be at most 260 characters). */
+const MAX_FILE_NAME = 180
+
 /** Removes characters that Windows does not allow in file names. */
 export function safeFileName(name: string): string {
-  const cleaned = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').trim()
+  const strip = (s: string): string => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').trim()
+  let cleaned = strip(name)
+  const ext = extname(cleaned)
+  // Reserved device names (e.g. CON.jpg) must not be used as a file name.
+  if (RESERVED_NAMES.test(basename(cleaned, ext))) cleaned = `_${cleaned}`
+  if (cleaned.length > MAX_FILE_NAME) {
+    const keep = Math.max(1, MAX_FILE_NAME - ext.length)
+    cleaned = strip(cleaned.slice(0, keep) + ext)
+  }
   return cleaned || 'photo.jpg'
 }
 
