@@ -102,6 +102,13 @@ describe('helpers', () => {
   it('removes characters that Windows does not allow', () => {
     assert.equal(safeFileName('a:b?c*.jpg'), 'a_b_c_.jpg')
     assert.equal(safeFileName('   '), 'photo.jpg')
+    assert.equal(safeFileName('..\\..\\evil.jpg'), '.._.._evil.jpg')
+    // Reserved device names and over-long names must not end up as a file name.
+    assert.equal(safeFileName('CON.jpg'), '_CON.jpg')
+    assert.equal(safeFileName('NUL'), '_NUL')
+    assert.equal(safeFileName('com1'), '_com1')
+    const long = safeFileName(`${'x'.repeat(300)}.jpg`)
+    assert.ok(long.length <= 180 && long.endsWith('.jpg'), long.length.toString())
   })
 })
 
