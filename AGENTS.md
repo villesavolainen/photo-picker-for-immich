@@ -1,0 +1,92 @@
+# AGENTS.md
+
+Guidance for coding agents working on Photo Picker for Immich. User-facing docs are in [README.md](README.md) (English) and [README.fi.md](README.fi.md) (Finnish).
+
+## What the app does
+
+An Electron app that browses a self-hosted Immich library, collects photos into a *photo basket*, downloads the original files to a local folder, and lets the user drag those files out into other desktop apps (typically photobook software that only accepts local files). The drag out is the core feature; everything else exists to support it.
+
+Keep the app generic: do not name or special-case a particular target app in UI text, docs or code.
+
+## Commands
+
+Node.js 22 is required.
+
+```bash
+npm install
+npm run dev          # development mode with hot reload
+npm run typecheck    # tsc for main/preload (tsconfig.node.json) and renderer (tsconfig.web.json)
+npm test             # node:test against the mock Immich server, no Electron needed
+npm run build        # electron-vite build into out/
+npm run dist:win     # Windows NSIS installer into dist/ (needs Windows, or Wine on Linux)
+```
+
+Run `npm run typecheck` and `npm test` before every commit. Both must pass.
+
+Mock server for manual UI testing: `node --experimental-strip-types test/mock-server.ts` serves a fake Immich 3.x API on `http://127.0.0.1:2283` with API key `test-key`. On a headless Linux machine the built app can be run under `xvfb-run` and screenshotted with `webContents.capturePage()`; there is no window manager there, so minimize/restore and always-on-top cannot be verified.
+
+## Architecture
+
+| Process | Path | Notes |
+| --- | --- | --- |
+| Main | `src/main/index.ts` | Main window, all IPC handlers, the drag out, settings migration |
+| Main | `src/main/immich.ts` | Immich API client. No Electron imports, so tests can use it directly |
+| Main | `src/main/basket.ts` | Basket state (`basket.json`) and the download queue. No Electron imports |
+| Main | `src/main/thumbs.ts` | `immich://thumb|preview|person/<id>` protocol and the on-disk thumbnail cache |
+| Main | `src/main/settings.ts` | `settings.json` in userData; API key encrypted with `safeStorage` |
+| Main | `src/main/mini.ts` | Mini basket window, Ctrl+M handling |
+| Main | `src/main/updater.ts` | App updates (`electron-updater`), daily schedule in `updateSchedule.ts` |
+| Preload | `src/preload/` | `window.api` (typed in `api.ts`). The only bridge between UI and main |
+| Renderer | `src/renderer/src/` | React 19 UI. `main.tsx` renders `<App>` or, for `#mini`, `<MiniBasket>` |
+| Shared | `src/shared/` | `types.ts` (IPC types) and `i18n.ts` (translations), used by both sides |
+
+Key rules:
+
+- **The API key stays in the main process.** The renderer never sees it. All Immich requests, including thumbnails (via the `immich://` protocol), go through main.
+- **The renderer is sandboxed** (`sandbox: true`, `contextIsolation: true`). Add new capabilities as IPC handlers in `index.ts`, expose them in `src/preload/index.ts`, and type them in `src/preload/api.ts`.
+- **Drag out** is `ipcRenderer.sendSync('basket:drag')` → `event.sender.startDrag({ files })`. It must stay synchronous because the OS drag has to start inside the renderer's `dragstart` event. Only files that are fully downloaded are dragged.
+- **Basket changes** are broadcast to every window (`basket:changed`), because the main window and the mini basket show the same basket.
+- **Basket order:** `sortBasket()` in `src/shared/types.ts` (added or taken, asc or desc). The choice is stored in renderer `localStorage` (shared by both windows, synced with the `storage` event). The renderer passes ids to `basket:drag` in display order, and `readyPaths()` keeps that order. `takenAt` comes from Immich (`localDateTime`), fetched by `Basket.fillDates()` for items that don't have it yet.
+- **Mini basket double-click:** a DOM `dblclick` anywhere except buttons, inputs and labels closes it. Clicks on the drag handle (`-webkit-app-region: drag`) never reach the DOM, so on Windows `mini.ts` hooks `WM_NCLBUTTONDBLCLK`.
+- **App updates:** `electron-updater` with the GitHub provider (`publish` in `electron-builder.yml`). Only active in the packaged Windows app. `autoDownload` is off: the user starts the download from the update bar, then `quitAndInstall(true, true)` restarts into the new version; a downloaded update also installs on quit. The automatic check runs 15 s after startup and is re-evaluated hourly, but only fires when 24 h have passed since `lastUpdateCheck` (`isCheckDue()`). Errors from automatic checks are only shown in Settings. Releases must contain `latest.yml` and the `.blockmap`, and the repository must be public.
+- **Testing updates:** set `PHOTO_PICKER_UPDATE_URL=http://host/dir/` to point the updater at a generic server with a `latest.yml` (on Linux it requests `latest-linux.yml`). This works in development and under `xvfb-run`; check and download can be verified there, install only on Windows.
+- **Downloads** write to `<name>.part` and rename on success. File names come from Immich's `originalFileName`, sanitised for Windows, with ` (2)` suffixes on collisions.
+
+## Immich API
+
+Built for Immich 3.x (tested against the 3.4.2 API shape). `ImmichClient.connect()` warns when the server's major version differs from `SUPPORTED_MAJOR`.
+
+- Timeline: `GET /timeline/buckets`, then `GET /timeline/bucket?timeBucket=…`. The bucket response is columnar (`{ id: [...], isImage: [...], ... }`); `parseBucketAssets` also accepts the older array-of-objects shape.
+- Album and person views reuse the timeline endpoints with `albumId` / `personId`.
+- Places: `GET /search/cities`, then `POST /search/metadata` with `city`.
+- Originals: `GET /assets/{id}/original`.
+- The app is read-only towards Immich. Do not add endpoints that modify server data.
+
+When an endpoint changes, update `src/main/immich.ts`, the mock in `test/mock-server.ts` and the tests together.
+
+## Translations
+
+- Every user-facing string goes through `t()` from `src/shared/i18n.ts`, in both the main process (errors, dialogs, window titles) and the renderer. No hard-coded UI text.
+- Add each new key to both `fi` and `en`. The `en` dictionary is typed against the `fi` keys, so a missing English key fails the typecheck.
+- Plurals use `{ one, other }`, chosen by the `n` variable. Variables are written `{name}`.
+- Language resolution: the `language` setting (`auto` | `fi` | `en`); `auto` uses the first system language and falls back to English for anything other than Finnish. The renderer gets the language synchronously from `window.api.appInfo()` before the first render.
+- Dates are formatted with `dateLocale()` (`fi-FI` or `en-GB`); create `Intl` formatters lazily, not at module load.
+- UI terms: *Kuvakori* / *Photo basket*, *Pienoiskori* / *Mini basket*, *Käytetty* / *Used*.
+
+## Conventions
+
+- TypeScript strict mode. Code, comments, test names, commit messages and workflow steps are in English. Finnish appears only in the `fi` UI dictionary and `README.fi.md`.
+- Modules imported by tests (`immich.ts`, `basket.ts` and what they import at runtime) must use explicit `.ts` extensions for value imports from other project files, because the tests run on Node's type stripping without a bundler. Type-only imports need no extension.
+- Keep `immich.ts` and `basket.ts` free of Electron imports.
+- Update both READMEs together when behaviour that users see changes.
+
+## Packaging and releases
+
+- `electron-builder.yml`: keep `appId` as `fi.savolainen.immich-desktop`. It is the app's original ID, and changing it would make the installer install a second copy instead of upgrading.
+- The userData folder is named after `productName`. When renaming the app, add the old name to `OLD_NAMES` in `src/main/index.ts` so settings and the basket are migrated. Changing the repository name requires updating `publish.repo` in `electron-builder.yml` and `REPO` in `src/main/updater.ts`.
+- Releases are fully automatic from a tag: pushing `vX.Y.Z` (or `vX.Y.Z-suffix` for a pre-release) runs `.github/workflows/release.yml` on `windows-latest`. It validates the tag format, sets the build version from the tag with `npm version --no-git-tag-version` (the version in the repo's `package.json` is not used for releases), runs the typecheck and tests, builds the installer, and creates the release with `gh release create --generate-notes`. It uploads the installer, `latest.yml` and the `.blockmap`. If the release already exists (created on the GitHub website), the files are uploaded to it instead.
+- The installer is not code-signed.
+
+## License
+
+The project is licensed under the PolyForm Noncommercial License 1.0.0 (`LICENSE.md`, SPDX `PolyForm-Noncommercial-1.0.0`). Keep the `Required Notice:` line at the top of `LICENSE.md`. New dependencies must have licenses that allow redistribution under these terms (MIT, BSD, Apache-2.0, ISC and similar are fine; avoid GPL/AGPL dependencies).

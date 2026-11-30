@@ -1,0 +1,109 @@
+# Photo Picker for Immich
+
+*[Suomeksi](README.fi.md)*
+
+A desktop app for picking photos from your self-hosted [Immich](https://immich.app) library and dragging the **original files** straight into another desktop app, such as photobook software, a print-ordering app or a layout tool.
+
+## The problem it solves
+
+Many desktop apps, photobook and print-ordering software in particular, only take photos as local files: you drag them in from File Explorer or pick them from a folder. When your library lives on an Immich server, getting photos into such an app is a chore:
+
+1. Find the photos in Immich in the browser.
+2. Download them one by one, or as a zip archive you then have to extract.
+3. Find the downloaded files again in File Explorer.
+4. Finally drag them into the app.
+
+Dragging a photo straight from the Immich web page doesn't help: you get a low-resolution preview or a link, not the original file.
+
+Photo Picker removes the middle steps. You browse your library the same way as in Immich, collect photos into a **photo basket**, and the app downloads the originals in the background. From the basket you drag them into the other app as real files, exactly as if they came from File Explorer.
+
+## Features
+
+- **Views:** timeline (months load as you scroll, jump to any year), albums (your own and shared with you), named people, and places by city.
+- **Selection:** click, Ctrl+click, Shift+click, *Select day*, *Select month*, Ctrl+A and Esc. Add a whole album or all photos of a person with one button.
+- **Photo basket:** downloads the originals three at a time, shows progress and survives restarts. You can also drag photos from the gallery onto the basket. Sort the basket by the order photos were added or by the date they were taken, oldest or newest first; photos are dragged out in the order shown.
+- **Drag out:** drag a single photo, the selected ones or all ready photos into another app. Photos still downloading are left out, and the app tells you so. Photos you have dragged are dimmed and marked *Used*.
+- **Mini basket:** press **Ctrl+M** or the *Mini basket* button and the app shrinks into a narrow strip at the right edge of the screen that always stays on top. Keep the target app full screen underneath and drag photos from the strip directly onto it. The strip can be moved and resized, and its position is remembered. Used photos can be hidden. Return to the full view with the *Full view* button at the top, Ctrl+M, a double-click anywhere in the strip, or the taskbar.
+- **Preview:** double-click a photo; the arrow keys browse.
+- **Automatic updates:** the app checks for a new version once a day (you can turn this off) or when you click *Check now* in Settings. When one is found, a bar at the top offers *Update now*; after the download, *Restart and update* installs it. A downloaded update is also installed when you close the app.
+- **Languages:** English and Finnish. The app follows the system language and falls back to English if the system language is not supported. You can change the language in Settings.
+- **Security:** the API key is encrypted with the operating system's own encryption and never leaves the app's main process. Thumbnails are cached on disk (2 GB by default).
+
+The app only reads from Immich: it never uploads, edits or deletes anything on the server. Videos are skipped.
+
+## Getting started
+
+1. Download the latest `Photo-Picker-for-Immich-Setup-*.exe` from [Releases](../../releases) and run it.
+   The installer is not code-signed. If Windows shows "Windows protected your PC", choose **More info → Run anyway**.
+2. Create a user API key in Immich (see below).
+3. Start the app and enter your Immich server address and the API key.
+
+Downloaded originals go to `Pictures\Photo Picker` by default. You can change the folder in Settings.
+
+### API key
+
+Create a user API key in Immich: your profile → **Account Settings → API Keys**. Read-only permissions are enough:
+
+- assets: `asset.read`, `asset.view`, `asset.download`
+- albums: `album.read`
+- people: `person.read`
+- user: `user.read` (shows your name in the app; optional)
+
+The exact permission names are shown in Immich's API key dialog. The app is built for Immich 3.x and tested against the 3.4.2 API.
+
+## Known limitations
+
+- Windows is the supported platform. A macOS build is configured but untested.
+- Whether a target app accepts HEIC photos depends on that app.
+- The app can't tell whether a drag was dropped or cancelled, so a photo is marked *Used* as soon as you start dragging it. Click the mark to clear it, or use *Reset marks*.
+- Some target apps only reference the files instead of copying them. Keep the basket folder until you are done with the project.
+
+## Development
+
+Requires Node.js 22.
+
+```bash
+npm install
+npm run dev          # run the app in development mode
+npm test             # tests against a mock Immich server
+npm run typecheck
+npm run dist:win     # Windows installer into dist/
+```
+
+To try the UI without a real server, start the mock server: `node --experimental-strip-types test/mock-server.ts` (address `http://127.0.0.1:2283`, API key `test-key`).
+
+See [AGENTS.md](AGENTS.md) for architecture notes and conventions.
+
+## Releases
+
+GitHub Actions builds the Windows installer (`.github/workflows/release.yml`):
+
+- **Release:** push a new tag in the form `vX.Y.Z`, for example `git tag v1.1.0 && git push origin v1.1.0`. The workflow takes the app version from the tag, builds the installer and publishes the release automatically, with release notes generated from the changes since the previous tag. It takes about 10 minutes. There is no need to update `package.json` first.
+- A tag with a suffix, such as `v1.1.0-beta.1`, is published as a pre-release. Installed apps don't update to pre-releases.
+- You can also create the release on GitHub (*Releases → Draft a new release*) with a new tag; the installer and update files are then attached to that release.
+- Installed apps find the new version through the release's `latest.yml`, so the repository and its releases must be public.
+- **Test build without a release:** *Actions → Windows installer → Run workflow*. The `.exe` is in the run's *Artifacts*.
+
+## Project structure
+
+| Path | Contents |
+| --- | --- |
+| `src/main/immich.ts` | Immich API client (no Electron dependency) |
+| `src/main/basket.ts` | Photo basket and the download queue for originals |
+| `src/main/thumbs.ts` | `immich://` protocol for thumbnails, and the thumbnail cache |
+| `src/main/settings.ts` | Settings and the encrypted API key |
+| `src/main/mini.ts` | Mini basket window and Ctrl+M |
+| `src/main/updater.ts` | App updates from GitHub releases (`electron-updater`) |
+| `src/main/index.ts` | Main window, IPC and drag out (`webContents.startDrag`) |
+| `src/shared/i18n.ts` | Translations (English, Finnish) |
+| `src/preload/` | `window.api` exposed to the UI |
+| `src/renderer/` | React UI |
+| `test/` | Tests and the mock server |
+
+## Upgrading from early test versions
+
+Early test versions were called *Immich Desktop*. Installing Photo Picker for Immich upgrades them, and settings, the API key and the basket are moved over automatically on first start.
+
+## License
+
+[PolyForm Noncommercial License 1.0.0](LICENSE.md). You may use, modify and share the app for any noncommercial purpose, such as personal use, hobby projects, education and non-profit organisations. Commercial use is not permitted without separate permission from the author.
