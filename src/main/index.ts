@@ -1,6 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell, type WebContents } from 'electron'
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { resolveLang, setLang, t } from '../shared/i18n'
 import type { AppInfo, ConnectionResult, DragResult, SettingsUpdate, TimelineFilter } from '../shared/types'
 import { Basket } from './basket'
@@ -11,6 +12,9 @@ import { cachedThumbPath, pruneCache, registerProtocol, registerSchemePrivileges
 import { checkForUpdates, downloadUpdate, getUpdateState, initUpdater, installUpdate } from './updater'
 
 registerSchemePrivileges()
+
+// Also protects the mini basket and any other windows.
+app.on('web-contents-created', (_e, contents) => guardWebContents(contents))
 
 let win: BrowserWindow | null = null
 let client: ImmichClient | null = null
@@ -66,6 +70,30 @@ function requireClient(): ImmichClient {
 const FALLBACK_ICON =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAL0lEQVR4nO3OIQEAAAgDMGKjCUFdiHEzMb/q2UsqAQEBAQEBAQEBAQEBAQGBdOABU+s8lxZWcUkAAAAASUVORK5CYII='
 
+/**
+ * Addresses the app's windows may navigate to: the Vite server in development,
+ * only the app's own index.html in production. Everything else is blocked.
+ */
+function isAllowedAppUrl(url: string): boolean {
+  const dev = process.env.ELECTRON_RENDERER_URL
+  if (dev) return url === dev || url === `${dev}/` || url.startsWith(`${dev}#`)
+  return url === pathToFileURL(join(__dirname, '../renderer/index.html')).toString()
+}
+
+/**
+ * The same protection for every webContents: new windows are denied (links go to the
+ * default browser) and navigation anywhere except the app's own address is blocked.
+ */
+function guardWebContents(contents: WebContents): void {
+  contents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/i.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  contents.on('will-navigate', (event, url) => {
+    if (!isAllowedAppUrl(url)) event.preventDefault()
+  })
+}
+
 function createWindow(): void {
   win = new BrowserWindow({
     width: 1400,
@@ -80,11 +108,6 @@ function createWindow(): void {
       sandbox: true,
       contextIsolation: true
     }
-  })
-  // Links open in the default browser, not in an app window.
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/i.test(url)) shell.openExternal(url)
-    return { action: 'deny' }
   })
   bindMiniShortcut(win.webContents)
   if (process.env.ELECTRON_RENDERER_URL) win.loadURL(process.env.ELECTRON_RENDERER_URL)
