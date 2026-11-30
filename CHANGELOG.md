@@ -4,6 +4,8 @@ All notable changes to Photo Picker for Immich. Add every user-facing change und
 
 ## Unreleased
 
+## 1.0.6 - 2026-11-30
+
 ### Changed
 
 - The app checks for a new version every time it starts (and still once a day while it stays open), so updates show up right away. The automatic check can be turned off in Settings as before.
