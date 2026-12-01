@@ -4,6 +4,8 @@ All notable changes to Photo Picker for Immich. Add every user-facing change und
 
 ## Unreleased
 
+## 1.0.8 - 2026-12-01
+
 ### Added
 
 - macOS version: one app for Apple silicon and Intel Macs (`.dmg`). It is not signed with an Apple Developer ID, so it is opened once with **System Settings → Privacy & Security → Open Anyway**. The Mac app tells you when a new version is available and links to the download; it does not install updates itself.
