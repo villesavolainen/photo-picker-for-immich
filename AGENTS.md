@@ -66,7 +66,8 @@ Key rules:
 Built for Immich 3.x (tested against the 3.4.2 API shape). `ImmichClient.connect()` warns when the server's major version differs from `SUPPORTED_MAJOR`.
 
 - Timeline: `GET /timeline/buckets`, then `GET /timeline/bucket?timeBucket=…`. The bucket response is columnar (`{ id: [...], isImage: [...], ... }`); `parseBucketAssets` also accepts the older array-of-objects shape.
-- Album and person views reuse the timeline endpoints with `albumId` / `personId`.
+- Albums: `GET /albums` returns your own albums and those shared with you (Immich 3.x; the old `?shared=` parameter is gone). The owner is the `albumUsers` entry with role `owner` (the first one); an album is `sharedWithMe` when the owner is not the user from `/users/me`.
+- Album and person views reuse the timeline endpoints with `albumId` / `personId`. This works for albums shared with you too.
 - Places: `GET /search/cities`, then `POST /search/metadata` with `city`.
 - Originals: `GET /assets/{id}/original`.
 - The app is read-only towards Immich. Do not add endpoints that modify server data.

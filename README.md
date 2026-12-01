@@ -24,7 +24,7 @@ Photo Picker removes the middle steps. You browse your library the same way as i
 
 ## Features
 
-- **Views:** timeline (months load as you scroll, jump to any year), albums (your own and shared with you), named people, and places by city.
+- **Views:** timeline (months load as you scroll, jump to any year), albums (your own and those other users have shared with you; filter *All / Mine / Shared with me*, with the owner's name on shared albums), named people, and places by city.
 - **Selection:** click, Ctrl+click, Shift+click, *Select day*, *Select month*, Ctrl+A and Esc. Add a whole album or all photos of a person with one button.
 - **Photo basket:** downloads the originals three at a time, shows progress and survives restarts. You can also drag photos from the gallery onto the basket. Sort the basket by the order photos were added or by the date they were taken, oldest or newest first; photos are dragged out in the order shown.
 - **Drag out:** drag a single photo, the selected ones or all ready photos into another app. Photos still downloading are left out, and the app tells you so. Photos you have dragged are dimmed and marked *Used*.

@@ -40,7 +40,12 @@ export interface Album {
   albumName: string
   assetCount: number
   albumThumbnailAssetId: string | null
+  /** Shared with other users or by link (own albums), or shared with you. */
   shared: boolean
+  /** The album belongs to another user who shared it with you. */
+  sharedWithMe: boolean
+  /** Owner's name, for albums shared with you. */
+  ownerName?: string | null
   startDate?: string | null
   endDate?: string | null
 }
