@@ -1,14 +1,48 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Album } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
 import { errorText, thumbUrl } from '../util'
 import { TimelineView } from './TimelineView'
 import { AddAllButton } from './common'
 
+type AlbumFilter = 'all' | 'mine' | 'shared'
+const FILTER_KEY = 'albumFilter'
+
+function savedFilter(): AlbumFilter {
+  try {
+    const v = localStorage.getItem(FILTER_KEY)
+    return v === 'mine' || v === 'shared' ? v : 'all'
+  } catch {
+    return 'all'
+  }
+}
+
+/** "12 items · shared" for own albums, "12 items · Shared by Aino" for albums shared with you. */
+function albumInfo(album: Album): string {
+  const items = t('items', { n: album.assetCount })
+  if (album.sharedWithMe) return `${items} · ${album.ownerName ? t('albums.sharedBy', { name: album.ownerName }) : t('albums.sharedWithMe')}`
+  return album.shared ? `${items} · ${t('albums.shared')}` : items
+}
+
 export function AlbumsView({ thumbSize }: { thumbSize: number }): React.JSX.Element {
   const [albums, setAlbums] = useState<Album[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<Album | null>(null)
+  const [filter, setFilterState] = useState<AlbumFilter>(savedFilter)
+  const setFilter = (f: AlbumFilter): void => {
+    setFilterState(f)
+    try {
+      localStorage.setItem(FILTER_KEY, f)
+    } catch {
+      /* the choice is only remembered for convenience */
+    }
+  }
+  const hasShared = Boolean(albums?.some((a) => a.sharedWithMe))
+  // Without albums shared with you, the filter is hidden and everything is shown.
+  const shown = useMemo(() => {
+    if (!albums || !hasShared || filter === 'all') return albums
+    return albums.filter((a) => (filter === 'shared' ? a.sharedWithMe : !a.sharedWithMe))
+  }, [albums, filter, hasShared])
 
   useEffect(() => {
     window.api
@@ -22,7 +56,7 @@ export function AlbumsView({ thumbSize }: { thumbSize: number }): React.JSX.Elem
       <TimelineView
         filter={{ albumId: open.id }}
         title={open.albumName || t('albums.untitled')}
-        subtitle={`${t('items', { n: open.assetCount })}${open.shared ? ` · ${t('albums.shared')}` : ''}`}
+        subtitle={albumInfo(open)}
         onBack={() => setOpen(null)}
         thumbSize={thumbSize}
         actions={<AddAllButton label={t('albums.addAll')} load={() => window.api.allTimelineIds({ albumId: open.id })} />}
@@ -35,19 +69,28 @@ export function AlbumsView({ thumbSize }: { thumbSize: number }): React.JSX.Elem
       <div className="toolbar">
         <div className="toolbar-title">
           <h1>{t('albums.title')}</h1>
-          {albums && <div className="muted small">{t('albums.count', { n: albums.length })}</div>}
+          {shown && <div className="muted small">{t('albums.count', { n: shown.length })}</div>}
         </div>
+        {hasShared && (
+          <div className="segmented" role="group" aria-label={t('albums.filter')}>
+            {(['all', 'mine', 'shared'] as const).map((f) => (
+              <button key={f} type="button" className={filter === f ? 'is-on' : ''} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                {t(`albums.filter.${f}`)}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <div className="scroller pad">
         {error ? (
           <div className="empty">{t('albums.loadFailed', { error })}</div>
-        ) : !albums ? (
+        ) : !shown ? (
           <div className="empty">{t('albums.loading')}</div>
-        ) : albums.length === 0 ? (
+        ) : shown.length === 0 ? (
           <div className="empty">{t('albums.none')}</div>
         ) : (
           <div className="cards">
-            {albums.map((a) => (
+            {shown.map((a) => (
               <AlbumCard key={a.id} album={a} onOpen={() => setOpen(a)} />
             ))}
           </div>
@@ -68,10 +111,7 @@ function AlbumCard({ album, onOpen }: { album: Album; onOpen(): void }): React.J
         )}
       </div>
       <div className="card-title">{album.albumName || t('albums.untitled')}</div>
-      <div className="muted small">
-        {t('items', { n: album.assetCount })}
-        {album.shared ? ` · ${t('albums.shared')}` : ''}
-      </div>
+      <div className="muted small">{albumInfo(album)}</div>
     </button>
   )
 }

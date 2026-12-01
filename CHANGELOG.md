@@ -4,6 +4,10 @@ All notable changes to Photo Picker for Immich. Add every user-facing change und
 
 ## Unreleased
 
+### Added
+
+- Albums that other users have shared with you are shown with the owner's name (*Shared by …*), and the album list has a filter: **All**, **Mine** and **Shared with me**. The filter appears when you have albums shared with you.
+
 ## 1.0.8 - 2026-12-01
 
 ### Added

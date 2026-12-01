@@ -107,6 +107,8 @@ export class ImmichClient {
   private readonly fetchImpl: FetchLike
   /** Whether to send size=MONTH with timeline requests (older versions require it). */
   private bucketSizeParam: boolean | null = null
+  /** The signed-in user's id, to tell own albums from albums shared with them. */
+  private userId: string | null = null
 
   constructor(serverUrl: string, apiKey: string, fetchImpl: FetchLike = fetch) {
     this.base = `${normalizeServerUrl(serverUrl)}/api`
@@ -192,6 +194,7 @@ export class ImmichClient {
     let userEmail: string | null = null
     try {
       const me = await this.get<Json>('/users/me')
+      this.userId = (me.id as string) ?? null
       userName = (me.name as string) ?? null
       userEmail = (me.email as string) ?? null
     } catch (e) {
@@ -241,20 +244,32 @@ export class ImmichClient {
     return all
   }
 
+  /**
+   * Own albums and albums other users have shared with you. Immich 3.x returns both from
+   * GET /albums; the owner is the album user with role "owner" (the first in albumUsers).
+   */
   async albums(): Promise<Album[]> {
-    // Own and shared albums are fetched separately and merged.
-    const [own, shared] = await Promise.all([
-      this.get<Json[]>('/albums'),
-      this.get<Json[]>('/albums', { shared: true }).catch(() => [] as Json[])
-    ])
+    if (!this.userId) {
+      const me = await this.get<Json>('/users/me').catch(() => null)
+      this.userId = (me?.id as string) ?? null
+    }
+    const list = await this.get<Json[]>('/albums')
     const byId = new Map<string, Album>()
-    for (const a of [...own, ...shared]) {
+    for (const a of list) {
+      const users = Array.isArray(a.albumUsers) ? (a.albumUsers as { user?: Json; role?: string }[]) : []
+      const ownerEntry = users.find((u) => u.role === 'owner') ?? users[0]
+      // Older servers also had owner/ownerId on the album itself.
+      const owner = (ownerEntry?.user ?? (a.owner as Json | undefined)) as Json | undefined
+      const ownerId = (owner?.id as string | undefined) ?? (a.ownerId as string | undefined) ?? null
+      const sharedWithMe = Boolean(this.userId && ownerId && ownerId !== this.userId)
       byId.set(String(a.id), {
         id: String(a.id),
         albumName: String(a.albumName ?? ''),
         assetCount: Number(a.assetCount ?? 0),
         albumThumbnailAssetId: (a.albumThumbnailAssetId as string | null) ?? null,
-        shared: Boolean(a.shared),
+        shared: Boolean(a.shared) || sharedWithMe,
+        sharedWithMe,
+        ownerName: sharedWithMe ? ((owner?.name as string) ?? null) : null,
         startDate: (a.startDate as string | null) ?? null,
         endDate: (a.endDate as string | null) ?? null
       })

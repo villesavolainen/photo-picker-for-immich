@@ -144,6 +144,10 @@ export interface MockAsset {
 const id = (prefix: number, n: number): string => `0000000${prefix}-0000-4000-8000-${String(n).padStart(12, '0')}`
 
 export const ALBUM_ID = id(1, 1)
+/** An album another user (Aino) has shared with the signed-in user. */
+export const SHARED_ALBUM_ID = id(1, 2)
+export const USER_ID = id(7, 1)
+const OTHER_USER = { id: id(7, 2), name: 'Aino Virtanen', email: 'aino@example.com' }
 export const PERSON_ID = id(2, 1)
 
 function makeAssets(): MockAsset[] {
@@ -170,7 +174,7 @@ function makeAssets(): MockAsset[] {
           country: month === '2026-10' ? null : 'Finland',
           name: `IMG_${String(1000 + n)}.${n % 5 === 0 ? 'HEIC' : 'JPG'}`,
           isImage: !isVideo,
-          albums: month === '2026-08' ? [ALBUM_ID] : [],
+          albums: month === '2026-08' ? [ALBUM_ID] : month === '2025-12' ? [SHARED_ALBUM_ID] : [],
           people: k % 2 === 0 ? [PERSON_ID] : [],
           color: palette[n % palette.length]
         })
@@ -217,7 +221,7 @@ export function startMockServer(port = 0): Promise<{ server: Server; url: string
     if (p === '/api/server/version') return json(res, { major: 3, minor: 4, patch: 2 })
     if (req.headers['x-api-key'] !== API_KEY) return json(res, { message: 'Invalid API key' }, 401)
 
-    if (p === '/api/users/me') return json(res, { name: 'Test User', email: 'test@example.com' })
+    if (p === '/api/users/me') return json(res, { id: USER_ID, name: 'Test User', email: 'test@example.com' })
 
     if (p === '/api/timeline/buckets') {
       const counts = new Map<string, number>()
@@ -240,18 +244,22 @@ export function startMockServer(port = 0): Promise<{ server: Server; url: string
       })
     }
     if (p === '/api/albums') {
-      if (url.searchParams.get('shared') === 'true') {
-        return json(res, [{ id: id(1, 2), albumName: 'Shared: Cabin', assetCount: 0, albumThumbnailAssetId: null, shared: true }])
-      }
+      // Immich 3.x: one list with own albums and albums shared with you; the owner comes first in
+      // albumUsers. The old ?shared= parameter no longer exists.
+      if (url.searchParams.has('shared')) return json(res, { message: 'property shared should not exist' }, 400)
+      const me = { id: USER_ID, name: 'Test User', email: 'test@example.com' }
+      const album = (albumId: string, albumName: string, owner: typeof me, endDate: string, shared: boolean) => ({
+        id: albumId,
+        albumName,
+        assetCount: assets.filter((a) => a.albums.includes(albumId)).length,
+        albumThumbnailAssetId: assets.find((a) => a.albums.includes(albumId))?.id ?? null,
+        shared,
+        albumUsers: [{ user: owner, role: 'owner' }, ...(owner === me ? [] : [{ user: me, role: 'editor' }])],
+        endDate
+      })
       return json(res, [
-        {
-          id: ALBUM_ID,
-          albumName: 'Summer 2026',
-          assetCount: assets.filter((a) => a.albums.includes(ALBUM_ID)).length,
-          albumThumbnailAssetId: assets.find((a) => a.albums.includes(ALBUM_ID))?.id,
-          shared: false,
-          endDate: '2026-08-24T00:00:00.000Z'
-        }
+        album(ALBUM_ID, 'Summer 2026', me, '2026-08-24T00:00:00.000Z', false),
+        album(SHARED_ALBUM_ID, 'Cabin weekend', OTHER_USER, '2025-12-24T00:00:00.000Z', true)
       ])
     }
     if (p === '/api/people') {

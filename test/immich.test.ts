@@ -143,7 +143,16 @@ describe('ImmichClient', () => {
   it('fetches albums, named people and cities', async () => {
     const c = new ImmichClient(url, API_KEY)
     const albums = await c.albums()
-    assert.deepEqual(albums.map((a) => a.albumName).sort(), ['Shared: Cabin', 'Summer 2026'])
+    assert.deepEqual(
+      albums.map((a) => [a.albumName, a.sharedWithMe, a.ownerName ?? null, a.assetCount]),
+      [
+        ['Summer 2026', false, null, 21],
+        ['Cabin weekend', true, 'Aino Virtanen', 21]
+      ]
+    )
+    // A shared album opens like your own: its photos come from the same timeline endpoints.
+    const photos = await c.allTimelineAssets({ albumId: albums[1].id })
+    assert.equal(photos.length, 20, "21 items, one of them a video")
     assert.deepEqual((await c.people()).map((p) => p.name), ['Aino'])
     assert.deepEqual((await c.cities()).map((x) => x.city), ['Kuopio', 'Rovaniemi'])
     assert.equal((await c.cityAssets('Kuopio')).length, 20)

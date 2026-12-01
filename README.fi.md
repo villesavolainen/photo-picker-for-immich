@@ -24,7 +24,7 @@ Photo Picker poistaa välivaiheet. Kirjastoa selataan samaan tapaan kuin Immichi
 
 ## Ominaisuudet
 
-- **Näkymät:** aikajana (kuukaudet ladataan vieritettäessä, vuoteen voi hypätä suoraan), albumit (omat ja jaetut), nimetyt ihmiset sekä paikat kaupungeittain.
+- **Näkymät:** aikajana (kuukaudet ladataan vieritettäessä, vuoteen voi hypätä suoraan), albumit (omat ja muiden sinulle jakamat; suodatin *Kaikki / Omat / Jaettu minulle*, ja jaetuissa näkyy jakajan nimi), nimetyt ihmiset sekä paikat kaupungeittain.
 - **Valinta:** klikkaus, Ctrl+klikkaus, Shift+klikkaus, *Valitse päivä*, *Valitse kuukausi*, Ctrl+A ja Esc. Koko albumin tai henkilön kuvat voi lisätä koriin yhdellä napilla.
 - **Kuvakori:** lataa alkuperäiset kolme kerrallaan, näyttää edistymisen ja säilyy uudelleenkäynnistyksen yli. Kuvia voi myös raahata galleriasta koriin. Korin voi järjestää lisäysjärjestykseen tai kuvausajan mukaan, vanhin tai uusin ensin, ja kuvat raahataan ulos näkyvässä järjestyksessä.
 - **Raahaus ulos:** yksittäisen kuvan, valitut tai kaikki valmiit voi raahata toiseen ohjelmaan. Vielä latautuvat jätetään pois, ja siitä kerrotaan. Raahatut kuvat himmennetään ja merkitään *Käytetty*-merkinnällä.
