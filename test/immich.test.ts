@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
@@ -157,6 +159,42 @@ describe('ImmichClient', () => {
     assert.deepEqual((await c.cities()).map((x) => x.city), ['Kuopio', 'Rovaniemi'])
     assert.equal((await c.cityAssets('Kuopio')).length, 20)
   })
+
+  it('asks fetch never to follow redirects', async () => {
+    // A cross-origin redirect would forward the x-api-key header to the redirect target.
+    const inits: (RequestInit | undefined)[] = []
+    const client = new ImmichClient('http://127.0.0.1:1', 'key', (_input, init) => {
+      inits.push(init)
+      return Promise.resolve(Response.json([]))
+    })
+    await client.timeBuckets({})
+    await client.raw('/assets/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/original')
+    assert.ok(inits.length >= 2)
+    assert.ok(inits.every((i) => i?.redirect === 'error'), JSON.stringify(inits))
+  })
+
+  it('does not send the API key to a redirect target', async () => {
+    let leaked: string | undefined
+    const target = http.createServer((req, res) => {
+      leaked = req.headers['x-api-key'] as string | undefined
+      res.end('[]')
+    })
+    const redirector = http.createServer((_req, res) => {
+      res.writeHead(302, { location: `http://127.0.0.1:${(target.address() as AddressInfo).port}/api/timeline/buckets` })
+      res.end()
+    })
+    await new Promise<void>((r) => target.listen(0, '127.0.0.1', r))
+    await new Promise<void>((r) => redirector.listen(0, '127.0.0.1', r))
+    const port = (redirector.address() as AddressInfo).port
+    try {
+      const client = new ImmichClient(`http://127.0.0.1:${port}`, 'secret-key')
+      await assert.rejects(client.timeBuckets({}), /fetch failed/)
+      assert.equal(leaked, undefined, 'the redirect target must not receive the API key')
+    } finally {
+      redirector.close()
+      target.close()
+    }
+  })
 })
 
 describe('Basket', () => {
@@ -185,6 +223,7 @@ describe('Basket', () => {
     assert.ok(files.includes('IMG_1001.JPG') && files.includes('IMG_1001 (2).JPG'), files.join(', '))
     assert.ok(!files.some((f) => f.endsWith('.part')))
     assert.ok(statSync(join(folder, files[0])).size > 1000)
+    assert.equal(statSync(join(folder, files[0])).mode & 0o777, 0o600, 'downloaded photos are readable only by the user')
 
     const ready = basket.readyPaths([ids[1], ids[0], 'not-in-basket'])
     assert.equal(ready.paths.length, 2)
@@ -203,6 +242,7 @@ describe('Basket', () => {
 
     // The state survives a restart.
     basket.flush()
+    assert.equal(statSync(join(dir, 'basket.json')).mode & 0o777, 0o600, 'the basket state is readable only by the user')
     const again = new Basket({ dataDir: dir, getFolder: () => folder, getClient: () => null, onChange: () => undefined })
     assert.equal(again.list().filter((x) => x.status === 'ready').length, 5)
     assert.equal(again.list().filter((x) => x.draggedAt).length, 1, 'the dragged mark is kept')

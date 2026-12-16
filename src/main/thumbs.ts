@@ -7,7 +7,7 @@
 
 import { app, protocol } from 'electron'
 import { existsSync, mkdirSync } from 'node:fs'
-import { readFile, readdir, stat, unlink, utimes, writeFile } from 'node:fs/promises'
+import { chmod, readFile, readdir, stat, unlink, utimes, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isValidId } from '../shared/types'
 import type { ImmichClient } from './immich'
@@ -105,7 +105,9 @@ export function registerProtocol(getClient: () => ImmichClient | null, getCacheM
       const buf = Buffer.from(await res.arrayBuffer())
       if (buf.length > MAX_THUMB_BYTES) return new Response('too large', { status: 413 })
       if (cacheable) {
-        await writeFile(cacheFile, buf).catch(() => undefined)
+        // Thumbnails are private: only the user may read the cache. chmod also fixes existing files.
+        await writeFile(cacheFile, buf, { mode: 0o600 }).catch(() => undefined)
+        await chmod(cacheFile, 0o600).catch(() => undefined)
         if (++writesSincePrune > 500) {
           writesSincePrune = 0
           pruneCache(getCacheMb()).catch(() => undefined)

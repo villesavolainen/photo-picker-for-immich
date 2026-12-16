@@ -357,12 +357,14 @@ export class Basket {
     const part = `${target}.part`
     try {
       if (convert) {
-        writeFileSync(part, await this.convertRaw(item, details, controller.signal))
+        writeFileSync(part, await this.convertRaw(item, details, controller.signal), { mode: 0o600 })
       } else {
         const res = await client.raw(`/assets/${encodeURIComponent(item.id)}/original`, undefined, controller.signal)
         const [body, progress] = this.limited(res, item)
-        await pipeline(body, progress, createWriteStream(part), { signal: controller.signal })
+        await pipeline(body, progress, createWriteStream(part, { mode: 0o600 }), { signal: controller.signal })
       }
+      // Downloaded photos are private: only the user may read them (mode alone does not fix an existing .part).
+      chmodSync(part, 0o600)
       await rename(part, target)
     } catch (e) {
       await unlink(part).catch(() => undefined)

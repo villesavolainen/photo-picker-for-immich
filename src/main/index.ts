@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell, type WebContents } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, session, shell, type WebContents } from 'electron'
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -95,6 +95,8 @@ function guardWebContents(contents: WebContents): void {
   contents.on('will-navigate', (event, url) => {
     if (!isAllowedAppUrl(url)) event.preventDefault()
   })
+  // No webviews, even if the renderer were compromised (webviewTag is off as well).
+  contents.on('will-attach-webview', (event) => event.preventDefault())
 }
 
 function createWindow(): void {
@@ -295,6 +297,9 @@ function registerIpc(): void {
 app.whenReady().then(() => {
   migrateFromOldName()
   applyLanguage()
+  // The app uses no web permissions (camera, microphone, notifications, clipboard, …): deny all.
+  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false))
+  session.defaultSession.setPermissionCheckHandler(() => false)
   rebuildClient()
   registerProtocol(
     () => client,

@@ -130,11 +130,14 @@ export class ImmichClient {
     return u.toString()
   }
 
+  // Redirects are never followed: a cross-origin redirect would forward the x-api-key header
+  // to the redirect target, leaking the key to another host.
   /** Raw request, e.g. for image files. Returns the Response as is. */
   async raw(path: string, query?: Record<string, string | number | boolean | undefined>, signal?: AbortSignal): Promise<Response> {
     const res = await this.fetchImpl(this.url(path, query), {
       headers: this.headers({ Accept: '*/*' }),
-      signal
+      signal,
+      redirect: 'error'
     })
     if (!res.ok) throw await this.toError(res)
     return res
@@ -158,7 +161,7 @@ export class ImmichClient {
   }
 
   private async get<T>(path: string, query?: Record<string, string | number | boolean | undefined>): Promise<T> {
-    const res = await this.fetchImpl(this.url(path, query), { headers: this.headers() })
+    const res = await this.fetchImpl(this.url(path, query), { headers: this.headers(), redirect: 'error' })
     if (!res.ok) throw await this.toError(res)
     return (await res.json()) as T
   }
@@ -167,7 +170,8 @@ export class ImmichClient {
     const res = await this.fetchImpl(this.url(path), {
       method: 'POST',
       headers: this.headers({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
+      redirect: 'error'
     })
     if (!res.ok) throw await this.toError(res)
     return (await res.json()) as T
