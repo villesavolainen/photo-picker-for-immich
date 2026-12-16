@@ -4,6 +4,8 @@ All notable changes to Photo Picker for Immich. Add every user-facing change und
 
 ## Unreleased
 
+## 1.0.10 - 2026-12-16
+
 ### Added
 
 - **Refresh** button in the sidebar (also **F5**) loads new albums and photos from the server without restarting the app. You stay where you are: an open album, person or place stays open and keeps its scroll position.
