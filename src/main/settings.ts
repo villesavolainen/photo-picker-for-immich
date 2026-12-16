@@ -3,7 +3,7 @@
 
 import { app, safeStorage } from 'electron'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { t, type LangPref } from '../shared/i18n'
 import type { RawMode, Settings, SettingsUpdate } from '../shared/types'
 import { isInsecureHttpUrl, normalizeServerUrl } from './immich'
@@ -154,7 +154,12 @@ export function updateSettings(update: SettingsUpdate): Settings {
       s.apiKeyPlain = true
     }
   }
-  if (update.folder !== undefined && update.folder.trim()) s.folder = update.folder.trim()
+  if (update.folder !== undefined && update.folder.trim()) {
+    const folder = update.folder.trim()
+    // Photos are downloaded into this folder, so only an absolute path is accepted.
+    if (!isAbsolute(folder)) throw new Error(t('err.invalidFolder'))
+    s.folder = folder
+  }
   if (update.cacheMb !== undefined) s.cacheMb = Math.max(100, Math.round(update.cacheMb))
   if (update.thumbSize !== undefined) s.thumbSize = Math.min(400, Math.max(100, Math.round(update.thumbSize)))
   if (update.language !== undefined && ['auto', 'fi', 'en'].includes(update.language)) s.language = update.language

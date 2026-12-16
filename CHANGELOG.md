@@ -4,6 +4,11 @@ All notable changes to Photo Picker for Immich. Add every user-facing change und
 
 ## Unreleased
 
+### Security
+
+- Requests to the Immich server no longer follow redirects, so the API key cannot be forwarded to another server by a redirect.
+- Web permissions the app does not use (camera, microphone, notifications, clipboard) are now denied, the thumbnail cache and downloaded photos are created readable only by the current user, and the basket folder must be an absolute path.
+
 ## 1.0.10 - 2026-12-16
 
 ### Added
