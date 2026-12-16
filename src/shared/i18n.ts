@@ -52,6 +52,10 @@ const fi = {
   'offline.settings': 'Muuta asetuksia',
   'sidebar.thumbSize': 'Kuvakoko',
   'sidebar.settings': 'Asetukset',
+  'sidebar.refresh': 'Päivitä',
+  'sidebar.refreshing': 'Päivitetään…',
+  'sidebar.refreshHint': 'Hae albumit ja uudet kuvat palvelimelta (F5)',
+  'refresh.failed': 'Päivitys epäonnistui: {error}',
   'toast.settingsSaved': 'Asetukset tallennettu',
 
   // Sign-in and settings
@@ -273,6 +277,10 @@ const en: Record<MsgKey, Entry> = {
   'offline.settings': 'Change settings',
   'sidebar.thumbSize': 'Thumbnail size',
   'sidebar.settings': 'Settings',
+  'sidebar.refresh': 'Refresh',
+  'sidebar.refreshing': 'Refreshing…',
+  'sidebar.refreshHint': 'Load albums and new photos from the server (F5)',
+  'refresh.failed': 'Refresh failed: {error}',
   'toast.settingsSaved': 'Settings saved',
 
   'login.intro': 'Connect to your own Immich server. Collect photos in the photo basket and drag the original files straight into another app.',

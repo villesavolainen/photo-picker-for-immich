@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { Asset, TimeBucket, TimelineFilter } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
 import { MonthSection, Toolbar, useSelectionKeys } from '../components/Gallery'
-import { useSelection } from '../context'
+import { useOnRefresh, useSelection } from '../context'
 import { errorText, monthLabel } from '../util'
 
 interface Props {
@@ -41,6 +41,35 @@ export function TimelineView({ filter, title, subtitle, onBack, actions, thumbSi
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterKey])
+
+  const bucketsRef = useRef(buckets)
+  bucketsRef.current = buckets
+
+  // Refresh in place: keep the scroll position and the months already shown. Months whose
+  // photo count changed are fetched again before they are swapped in, so nothing jumps;
+  // new months load when scrolled into view, like on first load.
+  useOnRefresh(async (alive) => {
+    const fresh = await window.api.timeBuckets(filter)
+    if (!alive()) return
+    const oldCount = new Map((bucketsRef.current ?? []).map((b) => [b.timeBucket, b.count]))
+    const changed = fresh
+      .filter((b) => Array.isArray(monthsRef.current.get(b.timeBucket)) && oldCount.get(b.timeBucket) !== b.count)
+      .map((b) => b.timeBucket)
+    const reloaded = await Promise.all(
+      changed.map((k) => window.api.timeBucket(k, filter).then((a) => [k, a] as const, () => null))
+    )
+    if (!alive()) return
+    const keep = new Set(fresh.map((b) => b.timeBucket))
+    setMonths((m) => {
+      const next = new Map<string, MonthState>()
+      // Months that failed to reload are dropped, so they load again when visible.
+      for (const [k, v] of m) if (keep.has(k) && Array.isArray(v) && !changed.includes(k)) next.set(k, v)
+      for (const r of reloaded) if (r) next.set(r[0], r[1])
+      return next
+    })
+    setBuckets(fresh)
+    setError(null)
+  })
 
   const loadMonth = useCallback(
     async (bucket: string): Promise<Asset[] | null> => {
