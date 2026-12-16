@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { t, type MsgKey } from '../../shared/i18n'
 import type { ConnectionInfo, ReleaseNotes, Settings } from '../../shared/types'
 import { BasketPanel } from './components/BasketPanel'
@@ -8,7 +8,7 @@ import { Logo } from './components/Logo'
 import { UpdateBar } from './components/Update'
 import { WhatsNewReminder, WhatsNewView } from './components/WhatsNew'
 import { appVersion } from './util'
-import { AppProvider, useApp } from './context'
+import { AppProvider, RefreshContext, useApp } from './context'
 import { AlbumsView } from './views/AlbumsView'
 import { PeopleView } from './views/PeopleView'
 import { PlacesView } from './views/PlacesView'
@@ -44,6 +44,15 @@ function Shell(): React.JSX.Element {
   // Incremented when the connection changes, so the views reload.
   const [epoch, setEpoch] = useState(0)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Refresh button: views reload their data in place when refreshKey changes.
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [refreshing, setRefreshing] = useState(0)
+  const track = useCallback((p: Promise<unknown>) => {
+    setRefreshing((n) => n + 1)
+    void p.finally(() => setRefreshing((n) => n - 1))
+  }, [])
+  const refreshValue = useMemo(() => ({ key: refreshKey, track }), [refreshKey, track])
+  const refresh = useCallback(() => setRefreshKey((n) => n + 1), [])
 
   const connect = async (s: Settings): Promise<void> => {
     if (!s.serverUrl || !s.hasApiKey) {
@@ -76,6 +85,19 @@ function Shell(): React.JSX.Element {
   useEffect(() => {
     document.documentElement.style.setProperty('--thumb', `${thumbSize}px`)
   }, [thumbSize])
+
+  // F5 refreshes too (only in the main view, not on the login or offline screens).
+  useEffect(() => {
+    if (status !== 'ready') return
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'F5' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        e.preventDefault()
+        refresh()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [status, refresh])
 
   // Opening the notes (from the reminder, Settings or the version number) also hides the reminder.
   const showNotes = (): void => {
@@ -148,6 +170,19 @@ function Shell(): React.JSX.Element {
             {t(n.label)}
           </button>
         ))}
+        <button
+          type="button"
+          className={`nav-item refresh${refreshing > 0 ? ' is-busy' : ''}`}
+          title={t('sidebar.refreshHint')}
+          disabled={view === 'notes'}
+          onClick={refresh}
+        >
+          <svg className="refresh-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <path d="M20 4v5h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span>{refreshing > 0 ? t('sidebar.refreshing') : t('sidebar.refresh')}</span>
+        </button>
         <div className="spacer" />
         <label className="size-ctl">
           <span className="small muted">{t('sidebar.thumbSize')}</span>
@@ -168,6 +203,7 @@ function Shell(): React.JSX.Element {
 
       <div className="center">
         <UpdateBar />
+        <RefreshContext.Provider value={refreshValue}>
         <main className="main" key={`${view}-${epoch}`}>
         {view === 'timeline' && <TimelineView filter={{}} title={t('nav.timeline')} thumbSize={thumbSize} />}
         {view === 'albums' && <AlbumsView thumbSize={thumbSize} />}
@@ -175,6 +211,7 @@ function Shell(): React.JSX.Element {
         {view === 'places' && <PlacesView thumbSize={thumbSize} />}
         {view === 'notes' && <WhatsNewView notes={notes} />}
         </main>
+        </RefreshContext.Provider>
       </div>
 
       <BasketPanel />

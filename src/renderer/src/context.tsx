@@ -82,6 +82,44 @@ export function useApp(): AppState {
   return v
 }
 
+interface RefreshState {
+  /** Incremented by the refresh button. Views reload their data in place when it changes. */
+  key: number
+  /** Registers a running reload, so the refresh button can show progress. */
+  track(p: Promise<unknown>): void
+}
+
+export const RefreshContext = createContext<RefreshState>({ key: 0, track: () => undefined })
+
+export function useRefresh(): RefreshState {
+  return useContext(RefreshContext)
+}
+
+/**
+ * Calls `reload` whenever the refresh key changes (not on mount: the view's own first load
+ * handles that). Errors are shown as a toast and the view keeps the data it already has.
+ */
+export function useOnRefresh(reload: (alive: () => boolean) => Promise<void>): void {
+  const { key, track } = useRefresh()
+  const { toast } = useApp()
+  const seen = useRef(key)
+  const reloadRef = useRef(reload)
+  reloadRef.current = reload
+  useEffect(() => {
+    if (seen.current === key) return
+    seen.current = key
+    let alive = true
+    track(
+      reloadRef.current(() => alive).catch((e) => {
+        if (alive) toast(t('refresh.failed', { error: errorText(e) }))
+      })
+    )
+    return () => {
+      alive = false
+    }
+  }, [key, track, toast])
+}
+
 export interface Selection {
   selected: Set<string>
   /** Click: select; Ctrl adds/removes; Shift selects a range. */

@@ -203,6 +203,36 @@ input[type='range'] {
   font-weight: 600;
 }
 
+.nav-item.refresh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.nav-item.refresh:disabled {
+  opacity: 0.45;
+  cursor: default;
+  background: none;
+}
+
+.nav-item.refresh.is-busy .refresh-icon {
+  animation: refresh-spin 0.9s linear infinite;
+}
+
+@keyframes refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-item.refresh.is-busy .refresh-icon {
+    animation: none;
+  }
+}
+
 .size-ctl {
   display: flex;
   flex-direction: column;

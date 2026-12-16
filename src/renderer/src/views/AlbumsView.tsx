@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Album } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
 import { errorText, thumbUrl } from '../util'
+import { useOnRefresh } from '../context'
 import { TimelineView } from './TimelineView'
 import { AddAllButton } from './common'
 
@@ -50,6 +51,15 @@ export function AlbumsView({ thumbSize }: { thumbSize: number }): React.JSX.Elem
       .then(setAlbums)
       .catch((e) => setError(errorText(e)))
   }, [])
+
+  useOnRefresh(async (alive) => {
+    const list = await window.api.albums()
+    if (!alive()) return
+    setAlbums(list)
+    setError(null)
+    // Keep the open album open with fresh details; go back to the list if it was deleted.
+    setOpen((o) => (o ? (list.find((a) => a.id === o.id) ?? null) : o))
+  })
 
   if (open) {
     return (

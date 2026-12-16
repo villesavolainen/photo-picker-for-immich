@@ -3,6 +3,7 @@ import type { Person } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
 import { errorText, personUrl } from '../util'
 import { AddAllButton, SearchBox } from './common'
+import { useOnRefresh } from '../context'
 import { TimelineView } from './TimelineView'
 
 export function PeopleView({ thumbSize }: { thumbSize: number }): React.JSX.Element {
@@ -17,6 +18,15 @@ export function PeopleView({ thumbSize }: { thumbSize: number }): React.JSX.Elem
       .then(setPeople)
       .catch((e) => setError(errorText(e)))
   }, [])
+
+  useOnRefresh(async (alive) => {
+    const list = await window.api.people()
+    if (!alive()) return
+    setPeople(list)
+    setError(null)
+    // Pick up a renamed person; keep the view open even if the person is now hidden.
+    setOpen((o) => (o ? (list.find((p) => p.id === o.id) ?? o) : o))
+  })
 
   const shown = useMemo(() => {
     const q = query.trim().toLocaleLowerCase()

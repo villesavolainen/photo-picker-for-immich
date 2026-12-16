@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Asset, City } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
 import { MonthSection, Toolbar, useSelectionKeys } from '../components/Gallery'
-import { useApp, useSelection } from '../context'
+import { useApp, useOnRefresh, useSelection } from '../context'
 import { errorText, groupByMonth, monthLabel, thumbUrl } from '../util'
 import { SearchBox } from './common'
 
@@ -18,6 +18,13 @@ export function PlacesView({ thumbSize }: { thumbSize: number }): React.JSX.Elem
       .then(setCities)
       .catch((e) => setError(errorText(e)))
   }, [])
+
+  useOnRefresh(async (alive) => {
+    const list = await window.api.cities()
+    if (!alive()) return
+    setCities(list)
+    setError(null)
+  })
 
   const shown = useMemo(() => {
     const q = query.trim().toLocaleLowerCase()
@@ -75,6 +82,13 @@ function CityView({ city, onBack, thumbSize }: { city: City; onBack(): void; thu
       .then(setAssets)
       .catch((e) => setError(errorText(e)))
   }, [city.city])
+
+  useOnRefresh(async (alive) => {
+    const list = await window.api.cityAssets(city.city)
+    if (!alive()) return
+    setAssets(list)
+    setError(null)
+  })
 
   const order = useMemo(() => (assets ?? []).map((a) => a.id), [assets])
   const months = useMemo(() => groupByMonth(assets ?? []), [assets])
