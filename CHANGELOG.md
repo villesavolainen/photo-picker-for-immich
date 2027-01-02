@@ -4,6 +4,8 @@ All notable changes to Photo Picker for Immich. Add every user-facing change und
 
 ## Unreleased
 
+## 1.0.11 - 2027-01-02
+
 ### Security
 
 - Requests to the Immich server no longer follow redirects, so the API key cannot be forwarded to another server by a redirect.
