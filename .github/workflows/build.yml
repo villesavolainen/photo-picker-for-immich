@@ -1,0 +1,149 @@
+# Checks the code, builds the Windows installer and the macOS app, and starts each once.
+#
+# - Pull request (Dependabot's or anyone's): only checks. The token is read-only, no secrets are
+#   available and no files are kept.
+# - Called by release.yml: with a version, the files of a release; without one, a test build.
+#
+# Never use pull_request_target here: it would run the code of a pull request with write access.
+
+name: Build
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_call:
+    inputs:
+      version:
+        description: Version of the release, without the v. Empty for a test build.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# A new commit in a pull request replaces the build of the previous one.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.artifact }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            dist: dist:win
+            artifact: windows
+            files: |
+              dist/*.exe
+              dist/*.exe.blockmap
+              dist/latest.yml
+              dist/changes.md
+              dist/release-notes.md
+          - os: macos-latest
+            dist: dist:mac
+            artifact: mac
+            files: |
+              dist/*.dmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      # Empty for a build that is not released.
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The compare link needs the previous tag. No credentials are left for repository code.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - run: npm ci
+
+      - name: Set the version
+        if: env.RELEASE_VERSION != ''
+        shell: bash
+        run: npm version "$RELEASE_VERSION" --no-git-tag-version --allow-same-version
+
+      - name: Put the release notes under the version
+        # In this build only: the app's "What's new" view reads the bundled CHANGELOG.md, so the
+        # Unreleased entries are moved under the version before building.
+        if: env.RELEASE_VERSION != ''
+        shell: bash
+        run: node scripts/changelog.mjs roll "$RELEASE_VERSION" "$(date -u +%F)"
+
+      - run: npm run typecheck
+
+      - run: npm test
+        timeout-minutes: 10
+
+      - name: Build
+        run: npm run ${{ matrix.dist }} -- --publish never
+
+      - name: Check that the packaged app starts
+        # The app checks its own program file when it starts (electronFuses in electron-builder.yml)
+        # and exits at once if the build put it together wrong. The first start saves settings.json
+        # once the window has loaded and reached the main process.
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            app="dist/win-unpacked/Photo Picker for Immich.exe"
+          else
+            app="dist/mac-universal/Photo Picker for Immich.app/Contents/MacOS/Photo Picker for Immich"
+          fi
+          data="$RUNNER_TEMP/first-start"
+          "$app" --user-data-dir="$data" &
+          pid=$!
+          for _ in $(seq 40); do
+            if [ -f "$data/settings.json" ]; then break; fi
+            sleep 1
+          done
+          running=true
+          kill "$pid" 2>/dev/null || running=false
+          if [ "$running" != true ] || [ ! -f "$data/settings.json" ]; then
+            echo "::error::The packaged app did not start (still running: $running)"
+            exit 1
+          fi
+
+      - name: Prepare release metadata
+        # This runs in the read-only build job, never in the credentialed publish job. The publish
+        # job treats these files as data and does not execute repository code.
+        # One set for the whole release, so only one of the builds makes it.
+        if: env.RELEASE_VERSION != '' && matrix.artifact == 'windows'
+        shell: bash
+        run: |
+          v="$RELEASE_VERSION"
+          exe="Photo-Picker-for-Immich-Setup-$v.exe"
+          dmg="Photo-Picker-for-Immich-$v-mac.dmg"
+          changes="$(node scripts/changelog.mjs notes "$v")"
+          prev="$(git describe --tags --abbrev=0 "HEAD^" 2>/dev/null || true)"
+          mkdir -p dist
+          printf '%s\n' "$changes" > dist/changes.md
+          {
+            if [ -n "$changes" ]; then printf '%s\n\n' "$changes"; fi
+            printf '## Install\n\n'
+            printf '### Windows\n\n'
+            printf 'If you already have Photo Picker for Immich, the app offers this update automatically (or choose **Settings → Check now**).\n\n'
+            printf 'New install: download **%s** below and run it. Settings and the photo basket carry over from earlier versions.\n\n' "$exe"
+            printf 'The installer is not code-signed. If Windows shows "Windows protected your PC", choose **More info → Run anyway**.\n\n'
+            printf '### macOS\n\n'
+            printf 'Download **%s** below (one app for Apple silicon and Intel Macs), open it and drag the app to Applications. When updating, quit the old app first and replace it; settings and the photo basket are kept.\n\n' "$dmg"
+            printf 'The app is not signed with an Apple Developer ID. The first time, macOS says it cannot verify the app: close the message, open **System Settings → Privacy & Security**, and choose **Open Anyway** next to Photo Picker for Immich. The Mac app tells you when a new version is available but does not install it itself.\n'
+            if [ -n "$prev" ]; then
+              printf '\n**Full changelog:** https://github.com/%s/compare/%s...%s\n' "$GITHUB_REPOSITORY" "$prev" "v$v"
+            fi
+          } > dist/release-notes.md
+
+      - name: Keep the files
+        # Not for a pull request: a build of someone else's code must not look like a download.
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Photo-Picker-for-Immich-${{ matrix.artifact }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error

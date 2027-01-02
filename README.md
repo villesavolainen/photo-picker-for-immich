@@ -90,12 +90,13 @@ See [AGENTS.md](AGENTS.md) for architecture notes and conventions.
 GitHub Actions builds the Windows installer and the macOS app on GitHub's Windows and Mac runners, and publishes both in one release (`.github/workflows/release.yml`):
 
 - **Changelog:** every user-facing change is added to [CHANGELOG.md](CHANGELOG.md) under *Unreleased* as it is made.
-- **Release:** push a new tag in the form `vX.Y.Z`, for example `git tag v1.1.0 && git push origin v1.1.0`. The workflow takes the app version from the tag, builds the Windows installer and the macOS `.dmg`, and publishes the release automatically. The release notes are the *Unreleased* entries from the changelog, plus install instructions and a link to the full list of changes. The same notes are built into the app for its *What's new* view. After the release the workflow moves the entries under the new version in `CHANGELOG.md` and commits that to `main` (pull before your next change). It takes about 10 minutes. There is no need to update `package.json` first.
+- **Release:** *Actions → Release → Run workflow* on `main`, with the version, for example `1.1.0`. Pushing a tag such as `v1.1.0` does the same. The workflow builds the Windows installer and the macOS `.dmg`, and publishes the release automatically. The release notes are the *Unreleased* entries from the changelog, plus install instructions and a link to the full list of changes. The same notes are built into the app for its *What's new* view. After the release the workflow moves the entries under the new version in `CHANGELOG.md` and commits that to `main` (pull before your next change). It takes about 10 minutes. There is no need to update `package.json` first.
 - If *Unreleased* is empty, the release gets GitHub's generated list of changes instead.
-- A tag with a suffix, such as `v1.1.0-beta.1`, is published as a pre-release. Installed apps don't update to pre-releases.
+- A version with a suffix, such as `1.1.0-beta.1`, is published as a pre-release. Installed apps don't update to pre-releases.
 - You can also create the release on GitHub (*Releases → Draft a new release*) with a new tag; the installer and update files are then attached to that release. If you leave its description empty, the changelog notes are filled in.
 - Installed Windows apps find the new version through the release's `latest.yml`, and Mac apps through GitHub's latest-release information, so the repository and its releases must be public.
-- **Test build without a release:** *Actions → Release → Run workflow*. The `.exe` and the `.dmg` are in the run's *Artifacts*.
+- **Test build without a release:** *Actions → Release → Run workflow* without a version. The `.exe` and the `.dmg` are in the run's *Artifacts*.
+- **Pull requests** are checked and built on both systems (`.github/workflows/build.yml`). Dependabot opens them for vulnerable and outdated dependencies; nothing is merged or released automatically.
 
 ## Project structure
 

@@ -11,6 +11,14 @@ files:
   # Window icons, loaded at runtime from ../../resources/ (see src/main/icon.ts).
   - resources/icon.png
   - resources/icon.ico
+# The packaged app cannot be used as a plain Node.js, or be told to run or load other code, so other
+# programs cannot borrow its identity, for example to read the saved API key.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
 win:
   # Multi-size icon (16-256 px); the 16-24 px sizes use the simplified mark in resources/logo-small.svg.
   icon: resources/icon.ico

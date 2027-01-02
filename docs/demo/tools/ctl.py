@@ -3,7 +3,7 @@ from Xlib import X, display
 from Xlib.ext import xtest
 D = display.Display(':99')
 def call(**kw):
-    r = urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:9999', data=json.dumps(kw).encode()), timeout=20)
+    r = urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:9999', data=json.dumps(kw).encode(), headers={'X-Demo': '1'}), timeout=20)
     j = json.loads(r.read())
     if not j['ok']: raise RuntimeError(j['err'])
     return j.get('out')

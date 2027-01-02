@@ -1,0 +1,37 @@
+# Updates of the dependencies, as pull requests. They are checked by build.yml, and nothing is
+# merged or released without a person.
+#
+# - Security updates (a known vulnerability) come at once, one pull request each. They are turned on
+#   in the repository's settings. An `allow` list here would limit them too, so there is none.
+# - Version updates come weekly. A new version is waited out for a few days: a hijacked package is
+#   usually noticed and removed by then.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 5
+    groups:
+      # What is shipped to the users. Electron brings the fixes of Chromium.
+      app:
+        patterns: [electron, electron-updater, react, react-dom]
+        update-types: [minor, patch]
+      build-tools:
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      # Follows the Node.js version the project uses.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 5
+    groups:
+      actions:
+        patterns: ['*']

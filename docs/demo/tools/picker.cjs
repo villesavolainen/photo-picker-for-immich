@@ -29,6 +29,8 @@ app.whenReady().then(() => {
   // No window manager: keep the mini basket on top, as "always on top" does on Windows.
   setInterval(() => { const { mini } = wins(); if (mini && mini.isVisible()) mini.moveTop() }, 150)
   http.createServer((req, res) => {
+    // Web pages cannot send this header here, so only ctl.py can control the app.
+    if (req.headers['x-demo'] !== '1') return res.writeHead(403).end()
     let body = ''
     req.on('data', (c) => (body += c))
     req.on('end', async () => {

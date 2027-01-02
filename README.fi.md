@@ -90,12 +90,13 @@ Arkkitehtuuri ja käytännöt: [AGENTS.md](AGENTS.md).
 GitHub Actions rakentaa Windows-asennusohjelman ja macOS-sovelluksen GitHubin Windows- ja Mac-koneilla ja julkaisee molemmat samassa julkaisussa (`.github/workflows/release.yml`):
 
 - **Muutosloki:** jokainen käyttäjälle näkyvä muutos kirjataan [CHANGELOG.md](CHANGELOG.md)-tiedostoon *Unreleased*-otsikon alle samalla kun se tehdään.
-- **Julkaisu:** pushaa uusi tagi muodossa `vX.Y.Z`, esimerkiksi `git tag v1.1.0 && git push origin v1.1.0`. Työnkulku ottaa sovelluksen version tagista, rakentaa Windows-asennusohjelman ja macOS-`.dmg`:n ja julkaisee ne automaattisesti. Julkaisutiedotteeseen tulevat muutoslokin *Unreleased*-kohdat, asennusohjeet ja linkki kaikkiin muutoksiin. Samat tiedot rakennetaan sovellukseen sen *Mitä uutta* -näkymää varten. Julkaisun jälkeen työnkulku siirtää kohdat uuden version alle `CHANGELOG.md`:ssä ja committaa sen `main`iin (tee pull ennen seuraavaa muutosta). Tähän menee noin 10 minuuttia. `package.json`ia ei tarvitse päivittää etukäteen.
+- **Julkaisu:** *Actions → Release → Run workflow* `main`-haarassa ja versioksi esimerkiksi `1.1.0`. Tagin `v1.1.0` pushaaminen tekee saman. Työnkulku rakentaa Windows-asennusohjelman ja macOS-`.dmg`:n ja julkaisee ne automaattisesti. Julkaisutiedotteeseen tulevat muutoslokin *Unreleased*-kohdat, asennusohjeet ja linkki kaikkiin muutoksiin. Samat tiedot rakennetaan sovellukseen sen *Mitä uutta* -näkymää varten. Julkaisun jälkeen työnkulku siirtää kohdat uuden version alle `CHANGELOG.md`:ssä ja committaa sen `main`iin (tee pull ennen seuraavaa muutosta). Tähän menee noin 10 minuuttia. `package.json`ia ei tarvitse päivittää etukäteen.
 - Jos *Unreleased* on tyhjä, julkaisuun tulee sen sijaan GitHubin muodostama muutoslista.
-- Tagi, jossa on pääte, esimerkiksi `v1.1.0-beta.1`, julkaistaan esiversiona (pre-release). Asennetut sovellukset eivät päivity esiversioihin.
+- Versio, jossa on pääte, esimerkiksi `1.1.0-beta.1`, julkaistaan esiversiona (pre-release). Asennetut sovellukset eivät päivity esiversioihin.
 - Julkaisun voi tehdä myös GitHubissa (*Releases → Draft a new release*) uudella tagilla, jolloin asennusohjelma ja päivitystiedostot liitetään siihen. Jos kuvauksen jättää tyhjäksi, siihen täytetään muutoslokin tiedot.
 - Asennetut Windows-sovellukset löytävät uuden version julkaisun `latest.yml`-tiedostosta ja Mac-sovellukset GitHubin uusimman julkaisun tiedoista, joten repositorion ja julkaisujen pitää olla julkisia.
-- **Kokeiluversio ilman julkaisua:** *Actions → Release → Run workflow*. `.exe` ja `.dmg` löytyvät ajon *Artifacts*-osiosta.
+- **Kokeiluversio ilman julkaisua:** *Actions → Release → Run workflow* ilman versiota. `.exe` ja `.dmg` löytyvät ajon *Artifacts*-osiosta.
+- **Pull requestit** tarkistetaan ja rakennetaan molemmissa järjestelmissä (`.github/workflows/build.yml`). Dependabot avaa niitä haavoittuvista ja vanhentuneista riippuvuuksista; mitään ei yhdistetä eikä julkaista automaattisesti.
 
 ## Rakenne
 
