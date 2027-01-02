@@ -223,7 +223,10 @@ describe('Basket', () => {
     assert.ok(files.includes('IMG_1001.JPG') && files.includes('IMG_1001 (2).JPG'), files.join(', '))
     assert.ok(!files.some((f) => f.endsWith('.part')))
     assert.ok(statSync(join(folder, files[0])).size > 1000)
-    assert.equal(statSync(join(folder, files[0])).mode & 0o777, 0o600, 'downloaded photos are readable only by the user')
+    // Windows has no such modes: there the folder's own permissions apply.
+    if (process.platform !== 'win32') {
+      assert.equal(statSync(join(folder, files[0])).mode & 0o777, 0o600, 'downloaded photos are readable only by the user')
+    }
 
     const ready = basket.readyPaths([ids[1], ids[0], 'not-in-basket'])
     assert.equal(ready.paths.length, 2)
